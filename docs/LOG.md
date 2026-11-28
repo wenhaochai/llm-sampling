@@ -35,3 +35,14 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Hypothesis: AIME-old near ceiling (>85%), BeyondAIME and Omni-MATH ≥7 in the 20–70% band; mean length 8–15k tokens.
 - Setup: `jobs/measure.sh smoke` (3 problems/GPU × 4 samples) then `full` (940 × 8, max 32k tokens, temperature 1.0).
 - Expectation: ~300–500 problems with pass rate in [0.1, 0.9]; that band becomes the task's item pool.
+
+## C0 (w5522, 2026-11-28) — forward-token counter prototype
+- Hypothesis: an in-graph `counter += query_start_loc[-1]` in Inkling2LoopModel.forward counts the real forward
+  positions per step, identically with CUDA graphs and in eager mode.
+- Setup: src/counter_proto.py, 16 problems, n ∈ {1,2,4,8}, graph and eager, one GPU each (jobs/counter_proto.sh).
+- Result: graph = eager in every config. counted = prompt + generated − 1 per sequence (the last sampled token is never
+  fed back) + 31.6 tokens per extra sample of a prompt (each extra sample re-prefills the uncached tail of the prompt's
+  last KV block, half a 64-token block on average) + 3. Engine init (profiling, graph capture) adds 45k–66k tokens, so
+  the judge resets the counter after init. CUDA graphs are 1.3–5× faster than eager (n=1: 23 s vs 113 s).
+- Updated belief: the counter design works; every counted token is a position the model really processed, prefix-cache
+  hits are free, and the count cannot be lowered without changing the attention metadata the model computes with.

@@ -38,7 +38,8 @@ forward-token count (「前向 token 数」); new weights = small heads only (�
   - Engineering note: vLLM replays the model forward as CUDA graphs, so Python code in `Inkling2LoopModel.forward`
     (`vllm/models/inkling2/nvidia/loop.py:321`) does not run per step. The counter must run on the device inside the
     captured graph (e.g. an atomic add of the step's real token count in the embedding op) or in a protected per-step
-    host hook. To be prototyped before the judge is written.
+    host hook. **Prototyped (C0, w5522): an in-graph `counter += attn_metadata.query_start_loc[-1]` in the forward
+    counts exactly the positions processed, the same with CUDA graphs and eager; reset after engine init.** (LOG.md C0)
   - MTP/DSpark draft-head forwards do not count (owner 2026-11-28: 「草稿头不算」); only the main model's positions,
     including the positions that verify drafted tokens.
 - **Score** = 100 × accuracy on the final hidden set. Train calls run the same harness on the dev set and return
