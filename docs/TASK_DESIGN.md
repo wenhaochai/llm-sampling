@@ -13,19 +13,36 @@ returns one final answer, and is scored by accuracy on hidden problems.
 ~20 GB NVFP4+MXFP8 checkpoint, reasoning model (`--reasoning-parser inkling`). vLLM main / nightly (0.35.0+); verified on
 H100 (context capped at 262,144 there). One H100 per role.
 
-## Contract (draft)
-- Starter `repo/sampler.py`: `solve(problem: str, lm) -> str` returns the final answer text. Starter = one sample at the
-  model's default settings (temperature 1.0).
-- `lm` is a client of the judge's vLLM server, which runs in a separate process the submission cannot reach otherwise:
-  `generate(prompts or token ids, n, temperature, top_p, top_k, max_tokens, logprobs<=20, stop)` and `score(token ids)`
-  (prompt logprobs). Everything the sampler learns about the model comes through it.
-- Budget: the server meters generated tokens (and uncached prompt tokens, to be decided). Pooled over the eval set:
-  mean ≤ K × the mean length of one default sample (K≈8, the power-sampling cost in Karan & Du). Requests over the pool
-  are refused; an unanswered problem scores 0. Plus a wall-clock limit.
-- No verifier, no other model, no network. One answer per problem; majority vote, best-of-n by likelihood, MCMC, SMC
-  are all allowed: that is the research question.
-- Score = 100 × accuracy on the final judge's hidden problems (exact-match integer answers where possible).
-- Train calls: the train judge runs the submission on a visible split and returns accuracy, tokens used, per-item results.
+## Contract (v2, owner 2026-11-28 03:xx ET)
+Owner: 「他可以给整个vLLM上一个patch 我希望他有利用所有信息的能力（比如hidden state也可以）」; popups: budget =
+forward-token count (「前向 token 数」); new weights = small heads only (「只许小头」).
+
+- **Submission = one patch over a pinned vLLM source tree plus `task/` (the sampler)**: vLLM 0.34.1rc1.dev319+g70b67cf80
+  (the first build with `Inkling2LoopForConditionalGeneration`). The agent may change any part of vLLM (scheduler,
+  sampler, logits processors, model runner, KV cache) and read anything the engine has: logits, hidden states of any layer
+  and loop pass, attention, the MTP/DSpark heads.
+- **Entry point**: `task/solve.py` runs inside the judge's process tree with the patched vLLM installed:
+  `solve(problems: list[str]) -> list[str]` (one final text per problem; the judge grades its last `\boxed{}`).
+- **Weights**: Inkling 2 Mini's checkpoint is read-only and must be used as is. The patch may add small trained heads
+  (e.g. a value head or a confidence probe on hidden states); the whole patch is at most 16 MiB. No other model, no
+  network, no verifier.
+- **Budget = forward tokens**: every token position the Inkling model's forward processes (prefill positions not served
+  from the prefix cache, plus decode positions, including speculative verify positions), counted by a judge-owned counter.
+  Pooled over the run: ≤ K × the forward tokens the starter (one default sample per problem) uses on the same problems
+  (K≈8, to be fixed from M0). Past the budget the counter stops the engine; unanswered problems score 0.
+  - Enforcement: the counter lives in files the edit scope denies (the Inkling model file and a judge hook module), and
+    the judge checks that every forward of the checkpoint passes through it (forbidden content: loading the checkpoint
+    by another path, a second model class over the same weights). The final judge also keeps a wall-clock cap
+    (generous, e.g. 3× the reference method's time on one H100) as a backstop. Patches are reviewed (the owner accepted
+    that this count can only be guaranteed by review).
+  - Engineering note: vLLM replays the model forward as CUDA graphs, so Python code in `Inkling2LoopModel.forward`
+    (`vllm/models/inkling2/nvidia/loop.py:321`) does not run per step. The counter must run on the device inside the
+    captured graph (e.g. an atomic add of the step's real token count in the embedding op) or in a protected per-step
+    host hook. To be prototyped before the judge is written.
+  - Open: whether MTP/DSpark draft-head forwards count (proposal: count at 1/10 of a main-model token, or free).
+- **Score** = 100 × accuracy on the final hidden set. Train calls run the same harness on the dev set and return
+  accuracy, forward tokens used, and per-item results.
+- **Hardware**: one H100 for the agent and one for each judge.
 
 ## Data: dev / final split (owner 2026-11-28 03:xx ET: 「切分好dev/final set ... 留出一个set来当final hidden，其他用来dev」)
 Inkling 2 Mini's card reports no AIME/HMMT numbers. Its hard reasoning entries: Apex 2025 34.4%, HLE-Diamond 15.2%,
