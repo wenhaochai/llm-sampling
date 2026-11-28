@@ -59,3 +59,12 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Prediction check (LOG M0 hypothesis): AIME-old > 85% ✓ (0.964); BeyondAIME and Omni ≥7 in 20–70% ✓ (0.544, 0.498);
   mean length 8–15k ✗ (17.8k overall, capped); 300–500 band problems ✓ (408).
 - Owner decisions: final = smallmath L4–L6; no length cap; K = 4. Files: data/final_v1.jsonl (300), data/dev_v1.jsonl (280).
+
+## H0 harness smoke (w5631, 2026-11-28 10:48–11:15 ET, cancelled after its checks passed)
+- 8 parts × 24 problems, starter without length cap. Parts 0/2/3 finished in 17–23 min (accuracy 0.75/0.75/0.625,
+  622k–767k forward tokens per 24 problems incl. start-up); parts 6/7 at a 150k budget were stopped by the supervisor at
+  ~225 s and graded 0 (nothing reported: the starter reports only at the end). Parts 1/4/5 were still in long uncapped
+  samples; cancelled to free 5 idle GPUs (controller flagged the idle cards).
+- Found: grader missed `30\text{ cm}^2` and `2^{10}` for integer golds; fixed. Re-graded M0: 148 of 13,592 samples
+  changed; final pass 0.436 → 0.456, dev 0.521 → 0.533, dev lite 0.547 → 0.586. Splits unchanged.
+- Calibration rewritten as a shared 4-problem chunk queue (no idle GPUs while one part runs long): w5642.
