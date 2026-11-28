@@ -129,3 +129,18 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   The starter (k=1, no cut) lies on it, so it scores ~0. Log-T interpolation sits above the linear-T mixing chord.
 - Jobs (approved): w5717 smoke (prio 31), w5718 final_v2 x16, w5719 dev_v2 x16 (prio 0, --partial).
 - fcs2 6a15d3314: evaluator v3, provisional frontier.json, README/judge slot/task.star; lease 10,200 s, wq class 3 h.
+
+## Model switch to a base model (owner 2026-11-28 ~17:xx ET)
+- Owner: 「是需要base model好像」. The paper's claim is about base models; BOOTSTRAP named a base model. Inkling has no base
+  release (HF: Inkling, Inkling-Small, Inkling-2-Small, Inkling-2-Mini, TML-d24-varloop are all post-trained).
+- Survey of base models (HF, 2026-11-28): newest single-node bases Nanbeige4.3-33B-Base (10-24), LFM2.5-24B-A2B-Base
+  (10-09), Hy4-flash-base 219B (11-17); small: LFM3-1.7B-Base (10-26), MiniCPM5-2B-Base (08-27), Nanbeige4.2-3B-Base,
+  Qwen3.5-{0.8,2,4,9}B-Base (02). Qwen3.6/3.8 have no base. Owner (popups): Qwen → Qwen3.5-4B-Base (rev 1001bb4d),
+  post-trained Qwen3.5-4B (rev 851bf6e8) downloaded as the RL-side reference.
+- Cancelled before running: w5717/w5718/w5719 (Inkling frontier); stopped Inkling reference run 18.
+- Prompt = Karan & Du's base prompt (constants.py PROMPT + COT); their max_new_tokens 3072, proposal temperature 0.25.
+- Approved at prio 31: w5723 M0b (pool_v2 = pool_v1 + MATH500, 2,199 problems x 8, T=1.0, ≤4,096 tokens),
+  w5724 C0b (counter in Qwen3NextModel.forward, graph/eager x n=1,4,16,64).
+- Task (fcs2 3f3c43c13): model pins, meter anchor = first 3 lines of Qwen3NextModel.forward, starter with base prompt
+  and 4,096-token cap. Known hole (also with Inkling): Python code can route around any Python-level meter (e.g. a new
+  forward in qwen3_5.py); the trace audit must check it.
