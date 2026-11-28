@@ -9,7 +9,7 @@
 set -euo pipefail
 JID=${FETCHED_JOB_ID:-$SLURM_JOB_ID}
 export TMPDIR=/scratch/gpfs/KARTHIKN/wc9403/tmp/job/$JID; mkdir -p $TMPDIR; trap 'rm -rf $TMPDIR' EXIT
-export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_CACHE_ROOT=$TMPDIR/vllm TRITON_CACHE_DIR=$TMPDIR/triton
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_CACHE_ROOT=$TMPDIR/vllm TRITON_CACHE_DIR=$TMPDIR/triton FLASHINFER_WORKSPACE_BASE=$TMPDIR/flashinfer
 source /scratch/gpfs/KARTHIKN/wc9403/envs/llm-sampling-nightly/bin/activate
 cd /scratch/gpfs/KARTHIKN/wc9403/project/llm-sampling
 git rev-parse --short HEAD; nvidia-smi -L; python -c "import vllm; print(vllm.__version__)"
