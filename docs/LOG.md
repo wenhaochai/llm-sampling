@@ -68,3 +68,10 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Found: grader missed `30\text{ cm}^2` and `2^{10}` for integer golds; fixed. Re-graded M0: 148 of 13,592 samples
   changed; final pass 0.436 → 0.456, dev 0.521 → 0.533, dev lite 0.547 → 0.586. Splits unchanged.
 - Calibration rewritten as a shared 4-problem chunk queue (no idle GPUs while one part runs long): w5642.
+
+## Calibration v2 (2026-11-28 ~12:xx ET)
+- v1 (w5642, 4-problem chunks) ran at ~300 tok/s per GPU; owner: rewrite and validate before restarting.
+- v2 smoke (w5648; first try w5645 failed on request ids: enqueue_chat returns "<n>-<suffix>", outputs carry "<n>"):
+  94 of 96 done in 40 min, prompt tokens equal v1's on all 94 overlapping problems, accuracy 0.755, longest sample
+  187,151 tokens (the 2 unfinished ones were longer still). 6 in flight per GPU gave ~420 tok/s; the full run uses 64.
+- v1 cancelled after 41 chunks (164 problems, kept); v2 full run w5658 does the remaining ~416.
