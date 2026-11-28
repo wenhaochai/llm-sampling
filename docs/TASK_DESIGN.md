@@ -5,8 +5,17 @@ Owner 2026-11-28 02:xx ET: convert the project into a Pumpkin task in FrontierCS
 「agent需要提交一份采样算法 能够被端到端运行」.
 
 ## The task in one sentence
-Write a sampling algorithm for Inkling 2 Mini that turns forward tokens into accuracy on hidden math problems, scored
-by its mean accuracy at 1, 2, 4 and 8 times the starter's forward tokens (the area under its accuracy-compute curve).
+Write a sampling algorithm for Inkling 2 Mini that beats the baseline accuracy-compute frontier: score = 100 x (its
+accuracy - the frontier's accuracy at its metered forward tokens), the frontier being the Pareto set of majority voting
+over k = 1..16 default samples with a length cut, measured from 16 samples per problem (src/frontier.py, src/frontier_fit.py).
+
+Owner 2026-11-28 ~22:xx ET (popups): budgets need not be set by the judge (「或者说没必要是你给好预算吧」); score =
+accuracy above the baseline frontier (推荐项); 16-sample frontier jobs approved (w5717 smoke, w5718 final, w5719 dev).
+v3 judge (fcs2 6a15d3314): solve(problems, report, model_path), one run; cap = the frontier's last point (~16x starter);
+wall 2,400 s (lite), 9,000 s (dev, final); lease 10,200 s, wq class 3 h. raw_score = max(0, gap), score_unbounded = gap.
+judge/data/frontier.json is provisional (starter point only) until the jobs finish.
+
+Superseded (v2, same day): solve() got a budget and ran at 1/2/4/8x the starter's tokens, score = mean accuracy.
 
 Owner 2026-11-28 ~21:xx ET: 「我的setup从来就不是fixed budget，我只是要更好的帕累托最优」; popup: 多预算曲线.
 solve(problems, report, model_path, budget) is called once per budget, each a fresh run; the judge stops a run at its

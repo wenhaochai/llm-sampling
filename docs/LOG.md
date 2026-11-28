@@ -120,3 +120,12 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Lease 24,000 s, judge timeout 25,200 s, wq class time 3 h -> 7 h; train cumulative 48 h.
 - Exp page renamed "Pushing the Accuracy-Compute Frontier of Inkling 2 Mini"; intro, Q3/Q4, diagram and the split-v2
   counts (final 100, dev 134) updated. Run 16 (single-budget code) cancelled; reference run relaunched on the new judge.
+
+## v3 judge: accuracy above the baseline frontier (owner 2026-11-28 ~22:xx ET)
+- Owner asked why 1/2/4/8 and not 0.25..4, then: 「或者说没必要是你给好预算吧」. Popup: score = accuracy above the
+  baseline frontier at equal forward tokens. The agent picks its own compute; the judge runs solve() once.
+- Frontier = Pareto set of majority@k (k = 1..16) with a length cut L, expected accuracy over random k-subsets of 16
+  measured samples per problem; cost = prompt once + k x mean min(gen, L) + 8 start-ups. Every point is runnable.
+  The starter (k=1, no cut) lies on it, so it scores ~0. Log-T interpolation sits above the linear-T mixing chord.
+- Jobs (approved): w5717 smoke (prio 31), w5718 final_v2 x16, w5719 dev_v2 x16 (prio 0, --partial).
+- fcs2 6a15d3314: evaluator v3, provisional frontier.json, README/judge slot/task.star; lease 10,200 s, wq class 3 h.

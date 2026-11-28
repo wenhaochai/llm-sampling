@@ -1,0 +1,110 @@
+"""The baseline accuracy-compute frontier per suite, from 16 samples per problem (src/frontier.py).
+
+Baseline family: draw k default samples of a problem (k = 1..16) with a length cut L (max_tokens = L); vote over the
+samples that finished within L (plurality of graded predictions; a tie counts the share of tied answers that are
+correct); no finished sample scores 0. Every member is runnable with plain vLLM.
+For each (k, L) and problem, the expected accuracy is averaged over random k-subsets of the 16 samples (Monte Carlo,
+fixed seed), and the expected forward tokens are prompt (once: the k samples share the prompt through the prefix cache)
++ k x mean over the 16 of min(generated, L). A suite's point adds 8 engine start-ups (measured by the counter).
+The frontier is the Pareto set of these points (more accuracy for more tokens), sorted by tokens.
+
+    python3 src/frontier_fit.py [--min-samples 16] [--out results/frontier/frontier.json] [--task-data <judge/data dir>]
+"""
+import argparse, collections, glob, json, os, random
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KS = list(range(1, 17))
+LS = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144]
+DRAWS = 400
+
+
+def load(run):
+    by = collections.defaultdict(list)
+    for f in glob.glob(os.path.join(ROOT, "results/frontier", run, "done", "p*.json")):
+        r = json.load(open(f))
+        by[r["id"]].append(r)
+    starts = [json.load(open(f))["startup_forward_tokens"]
+              for f in glob.glob(os.path.join(ROOT, "results/frontier", run, "startup_w*.json"))]
+    return by, (sum(starts) / len(starts) if starts else 57875)
+
+
+def problem_point(samples, k, L, rng):
+    ok = [s for s in samples if s["finish"] == "stop" and s["gen_tok"] <= L]
+    finished = {id(s) for s in ok}
+    acc = 0.0
+    for _ in range(DRAWS):
+        pick = rng.sample(samples, k)
+        votes = collections.Counter()
+        right = {}
+        for s in pick:
+            if id(s) in finished and s["pred"] not in (None, ""):
+                votes[s["pred"]] += 1
+                right[s["pred"]] = bool(s["correct"])
+        if votes:
+            top = max(votes.values())
+            tied = [p for p, v in votes.items() if v == top]
+            acc += sum(right[p] for p in tied) / len(tied)
+    tokens = samples[0]["prompt_tok"] + k * sum(min(s["gen_tok"], L) for s in samples) / len(samples)
+    return acc / DRAWS, tokens
+
+
+def suite_points(by, ids, startup, n_engines=8):
+    rng = random.Random(0)
+    pts = []
+    for k in KS:
+        for L in LS:
+            acc = tok = 0.0
+            for pid in ids:
+                a, t = problem_point(by[pid], k, L, rng)
+                acc += a
+                tok += t
+            pts.append({"k": k, "L": L, "tokens": tok + n_engines * startup, "accuracy": acc / len(ids)})
+    return pts
+
+
+def pareto(pts):
+    out, best = [], -1.0
+    for p in sorted(pts, key=lambda p: (p["tokens"], -p["accuracy"])):
+        if p["accuracy"] > best + 1e-12:
+            out.append(p)
+            best = p["accuracy"]
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--min-samples", type=int, default=16)
+    ap.add_argument("--out", default=os.path.join(ROOT, "results/frontier/frontier.json"))
+    ap.add_argument("--task-data", default="")
+    a = ap.parse_args()
+    suites = {"lite": ("dev", "data/dev_lite_v2.jsonl"), "full": ("dev", "data/dev_v2.jsonl"),
+              "final": ("final", "data/final_v2.jsonl")}
+    cache, res = {}, {}
+    for name, (run, path) in suites.items():
+        if run not in cache:
+            cache[run] = load(run)
+        by, startup = cache[run]
+        ids = [json.loads(l)["id"] for l in open(os.path.join(ROOT, path))]
+        short = [i for i in ids if len(by.get(i, [])) < a.min_samples]
+        if short:
+            print(f"{name}: {len(short)} of {len(ids)} problems have fewer than {a.min_samples} samples; skipped")
+            continue
+        n = min(len(by[i]) for i in ids)
+        by_n = {i: by[i][:n] for i in ids}
+        pts = suite_points(by_n, ids, startup)
+        front = pareto(pts)
+        res[name] = {"samples_per_problem": n, "startup_tokens": startup, "all": pts, "frontier": front,
+                     "points": [[round(p["tokens"]), round(p["accuracy"], 4)] for p in front]}
+        k1 = next(p for p in pts if p["k"] == 1 and p["L"] == LS[-1])
+        print(f"{name}: {len(front)} frontier points; starter (k=1, no cut) {k1['accuracy']:.3f} at {k1['tokens']:,.0f}; "
+              f"top {front[-1]['accuracy']:.3f} at {front[-1]['tokens']:,.0f} (k={front[-1]['k']}, L={front[-1]['L']})")
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    json.dump(res, open(a.out, "w"), indent=1)
+    if a.task_data and set(res) == set(suites):
+        json.dump({"provisional": False, "source": "llm-sampling src/frontier_fit.py", **{
+            k: {"points": v["points"]} for k, v in res.items()}}, open(os.path.join(a.task_data, "frontier.json"), "w"), indent=1)
+        print("wrote", os.path.join(a.task_data, "frontier.json"))
+
+
+if __name__ == "__main__":
+    main()
