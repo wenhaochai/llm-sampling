@@ -1,4 +1,5 @@
-"""The baseline accuracy-compute frontier per suite, from 16 samples per problem (src/frontier.py).
+"""The baseline accuracy-compute frontier per suite, from 16 samples per problem (Snowball base: src/measure_dp.py,
+wq w5763, results/frontier_snowball).
 
 Baseline family: draw k default samples of a problem (k = 1..16) with a length cut L (max_tokens = L); vote over the
 samples that finished within L (plurality of graded predictions; a tie counts the share of tied answers that are
@@ -10,22 +11,26 @@ The frontier is the Pareto set of these points (more accuracy for more tokens), 
 
     python3 src/frontier_fit.py [--min-samples 16] [--out results/frontier/frontier.json] [--task-data <judge/data dir>]
 """
-import argparse, collections, glob, json, os, random
+import argparse, collections, glob, gzip, json, os, random
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KS = list(range(1, 17))
-LS = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144]
+LS = [256, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192]
 DRAWS = 400
 
 
+STARTUP = 72982   # forward tokens of one DP rank's engine start-up, Snowball on Marin's vLLM (C0c, wq w5741)
+
+
 def load(run):
+    """Samples of src/measure_dp.py (results/<run>/rank*.c*.jsonl.gz): n_tok is the generated length."""
     by = collections.defaultdict(list)
-    for f in glob.glob(os.path.join(ROOT, "results/frontier", run, "done", "p*.json")):
-        r = json.load(open(f))
-        by[r["id"]].append(r)
-    starts = [json.load(open(f))["startup_forward_tokens"]
-              for f in glob.glob(os.path.join(ROOT, "results/frontier", run, "startup_w*.json"))]
-    return by, (sum(starts) / len(starts) if starts else 57875)
+    for f in glob.glob(os.path.join(ROOT, "results", run, "rank*.c*.jsonl.gz")):
+        for line in gzip.open(f, "rt"):
+            r = json.loads(line)
+            r["gen_tok"] = r["n_tok"]
+            by[r["id"]].append(r)
+    return by, STARTUP
 
 
 def problem_point(samples, k, L, rng):
@@ -77,8 +82,9 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "results/frontier/frontier.json"))
     ap.add_argument("--task-data", default="")
     a = ap.parse_args()
-    suites = {"lite": ("dev", "data/dev_lite_v2.jsonl"), "full": ("dev", "data/dev_v2.jsonl"),
-              "final": ("final", "data/final_v2.jsonl")}
+    run = "frontier_snowball"
+    suites = {"lite": (run, "data/dev_lite_v3.jsonl"), "full": (run, "data/dev_v3.jsonl"),
+              "final": (run, "data/final_v3.jsonl")}
     cache, res = {}, {}
     for name, (run, path) in suites.items():
         if run not in cache:
