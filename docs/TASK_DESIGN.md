@@ -27,10 +27,28 @@ H100 (context capped at 262,144 there). One H100 per role.
 - Score = 100 × accuracy on the final judge's hidden problems (exact-match integer answers where possible).
 - Train calls: the train judge runs the submission on a visible split and returns accuracy, tokens used, per-item results.
 
-## Data (to be measured before choosing)
-Candidate pools with headroom for a reasoning model: AIME 1983–2026 (integer answers), HMMT Feb 2025/2026, BeyondAIME,
-Omni-MATH. Pick items whose pass rate under the starter is neither ~0 nor ~1, estimated on samples **separate** from the
-ones that later serve as the base (selection-bias lesson from capremoval). Split visible / hidden.
+## Data: dev / final split (owner 2026-11-28 03:xx ET: 「切分好dev/final set ... 留出一个set来当final hidden，其他用来dev」)
+Inkling 2 Mini's card reports no AIME/HMMT numbers. Its hard reasoning entries: Apex 2025 34.4%, HLE-Diamond 15.2%,
+CritPt Hard 17.0%. So the hard final-answer pools are MathArena's Apex and arXivMath, plus the newest competitions.
+
+Pool v1 (`data/pool_v1.jsonl`, 1,699 problems): all MathArena final-answer sets (AIME 2025/26, HMMT Feb 25/26 + Nov 25,
+BRUMO/CMIMC/SMT 2025, Apex 2025 + shortlist, arXivMath 12/25–09/26, smallmath), BeyondAIME, 120 AIME 2000–2024,
+204 Omni-MATH (difficulty ≥ 6). Graded by `src/grade.py` (exact integer, else math-verify).
+
+**Final hidden = one whole set, chosen by these rules:**
+1. Released after Inkling 2 Mini (2026-11-20), so the model cannot have trained on it.
+2. Gold answers that grade exactly (integers).
+3. Enough items in the useful band (starter pass rate 0.1–0.9) to separate methods: ≥ 150.
+4. Never shown to the agent: in the final judge's image only (FrontierCS2 train/eval stage split).
+
+Candidate: **MathArena smallmath** (600 problems, 2026-11-24, integer answers, 6 levels, sources include HMMT
+November 2026). Final = its levels where M0 shows headroom. If smallmath is too easy for Inkling, fall back to
+arXivMath 08/26–09/26 (110 problems, research level) with the integer-answer subset.
+
+**Dev = everything else** in pool v1 with starter pass rate in 0.05–0.95 (visible to the agent; train calls score it).
+
+M0 measures the starter (8 samples per problem) on all 1,699. Selection uses these samples only to pick sets and bands;
+the score is absolute accuracy, so no base is reused.
 
 ## Steps
 1. Env (vLLM nightly) and model download on vis2. [running]

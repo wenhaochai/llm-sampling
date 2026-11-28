@@ -15,5 +15,5 @@ cd /scratch/gpfs/KARTHIKN/wc9403/project/llm-sampling
 git rev-parse --short HEAD; nvidia-smi -L; python -c "import vllm; print(vllm.__version__)"
 case "${1:-smoke}" in
   smoke) python src/measure.py --tag measure_smoke --limit 3 --n 4 --max_tokens 16384 ;;
-  full)  python src/measure.py --tag measure_v0 --n 8 --max_tokens 32768 ;;
+  full)  python src/measure.py --tag measure_v1 --n 8 --max_tokens 32768 ;;
 esac

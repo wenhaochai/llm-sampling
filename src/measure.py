@@ -6,11 +6,15 @@ sample (id, k, n_tok, finish, pred, correct, sum_logp, text). Resumable at the s
 import argparse, gzip, json, os, re, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 MODEL = "thinkingmachines/Inkling-2-Mini"
 SUFFIX = "\n\nPut your final answer within \\boxed{}."
 
 
-def last_boxed(s):
+from grade import grade  # noqa: E402
+
+
+def _unused_last_boxed(s):
     i = s.rfind("\\boxed")
     if i < 0:
         return None
@@ -56,8 +60,7 @@ def worker(a):
     with gzip.open(fn + ".jsonl.gz", "wt") as f:
         for p, o in zip(mine, outs):
             for k, c in enumerate(o.outputs):
-                pred = norm_int(last_boxed(c.text))
-                ok = int(pred == str(int(p["answer"])))
+                pred, ok = grade(c.text, p["answer"])
                 lp = sum(d[t].logprob for t, d in zip(c.token_ids, c.logprobs)) if c.logprobs else None
                 f.write(json.dumps(dict(id=p["id"], k=k, n_tok=len(c.token_ids), finish=c.finish_reason,
                                         pred=pred, correct=ok, sum_logp=lp, text=c.text)) + "\n")
@@ -86,8 +89,8 @@ def launch(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pool", default=os.path.join(ROOT, "data/pool_v0.jsonl"))
-    ap.add_argument("--tag", default="measure_v0")
+    ap.add_argument("--pool", default=os.path.join(ROOT, "data/pool_v1.jsonl"))
+    ap.add_argument("--tag", default="measure_v1")
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--max_tokens", type=int, default=32768)
