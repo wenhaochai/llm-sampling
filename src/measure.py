@@ -9,6 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 MODEL = "thinkingmachines/Inkling-2-Mini"
 SUFFIX = "\n\nPut your final answer within \\boxed{}."
+BASE_PROMPT = "Can you solve the following math problem? {} Please reason step by step, and put your final answer within \\boxed{{}}."
 
 
 from grade import grade  # noqa: E402
@@ -50,7 +51,7 @@ def worker(a):
     fn = os.path.join(out_dir, f"shard{a.worker}of{a.n_workers}")
     if os.path.exists(fn + ".done"):
         return
-    llm = LLM(MODEL, max_model_len=a.max_tokens + 2048, seed=7919 * (a.seed + 1) + a.worker,
+    llm = LLM(a.model, max_model_len=a.max_tokens + 2048, seed=7919 * (a.seed + 1) + a.worker,
               gpu_memory_utilization=0.90, trust_remote_code=True)
     sp = SamplingParams(n=a.n, temperature=a.temperature, max_tokens=a.max_tokens, logprobs=0)
     t0 = time.time()
@@ -60,7 +61,10 @@ def worker(a):
         if os.path.exists(cf):
             continue
         part = mine[c0:c0 + a.chunk]
-        outs = llm.chat([[{"role": "user", "content": p["problem"] + SUFFIX}] for p in part], sp, use_tqdm=False)
+        if a.prompt == "base":   # Karan & Du's base-model prompt (llm_experiments/constants.py, format_prompt, cot=True)
+            outs = llm.generate([BASE_PROMPT.format(p["problem"]) for p in part], sp, use_tqdm=False)
+        else:
+            outs = llm.chat([[{"role": "user", "content": p["problem"] + SUFFIX}] for p in part], sp, use_tqdm=False)
         with gzip.open(cf + ".tmp", "wt") as f:
             for p, o in zip(part, outs):
                 for k, c in enumerate(o.outputs):
@@ -98,6 +102,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--pool", default=os.path.join(ROOT, "data/pool_v1.jsonl"))
     ap.add_argument("--tag", default="measure_v1")
+    ap.add_argument("--model", default=MODEL)
+    ap.add_argument("--prompt", choices=["chat", "base"], default="chat")
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--max_tokens", type=int, default=32768)
