@@ -24,3 +24,14 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Setup: `jobs/e1_baselines.sh`, vLLM, MATH500, Qwen2.5-Math-7B (greedy; τ 0.25/0.5/0.7/1.0 × 16), GRPO ckpt (greedy; τ 1 × 16),
   Qwen2.5-Math-1.5B (as 7B). Authors' prompt and grader, top_k=50 as HF default. 8 GPUs, < 1 h.
 - Expectation: greedy 0.66–0.70; τ=0.25 0.67–0.70; maj@9 (τ 0.25) ~0.78; BoN@9 mean log p ~0.73; GRPO greedy ~0.78.
+
+## 2026-11-28 02:xx ET — switch to a Pumpkin task (owner)
+- Owner: 「pumpkin格式 FrontierCS2」, objective = accuracy at a fixed budget, model = Inkling 2 Mini,
+  「agent需要提交一份采样算法 能够被端到端运行」. Design: docs/TASK_DESIGN.md. Qwen E0/E1 stopped (popup 「批准」).
+- Inkling 2 Mini: 26.4B / 5.4B effective active looped MoE, reasoning model, vLLM nightly ≥0.35, verified on H100.
+- Pool v0: 940 integer-answer problems (AIME 1983–2026, HMMT Feb 25/26, BeyondAIME, Omni-MATH difficulty ≥5).
+
+## M0 (approved 02:xx ET) — Inkling 2 Mini default-sampling measurement
+- Hypothesis: AIME-old near ceiling (>85%), BeyondAIME and Omni-MATH ≥7 in the 20–70% band; mean length 8–15k tokens.
+- Setup: `jobs/measure.sh smoke` (3 problems/GPU × 4 samples) then `full` (940 × 8, max 32k tokens, temperature 1.0).
+- Expectation: ~300–500 problems with pass rate in [0.1, 0.9]; that band becomes the task's item pool.

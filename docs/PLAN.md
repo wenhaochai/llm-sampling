@@ -2,6 +2,10 @@
 
 **One sentence (to be earned):** _not yet._
 
+**2026-11-28 02:xx ET, owner: the project is now a Pumpkin task in FrontierCS2 format** (docs/TASK_DESIGN.md):
+the agent submits a sampling algorithm for Inkling 2 Mini, run end to end by the judge, scored by accuracy at a fixed
+token budget. The Qwen manual line (E0/E1 below) is stopped (owner popup 「批准」). The analysis below stays as background.
+
 ## Anchor
 Karan & Du, *Reasoning with Sampling* (arXiv 2510.14901). Target p(x)^α, α=4, sampled by block-wise Metropolis-Hastings:
 proposal = base model at temperature 1/α, resample a random suffix, T_max=3072, 16 blocks of 192 tokens, 10 MH steps per block.
