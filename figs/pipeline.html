@@ -94,9 +94,9 @@ rect(C + 0.5, R1 + 24.5, WC - 1, 51, '#fff', 4, { stroke: '#F3C08F', 'stroke-wid
 block(cxC, R1 + 40, 'Final set', ['300 problems, smallmath L4–6', 'Never seen by the agent']);
 
 // row 2: the dev set, the train judge, the final judge
-store(A + 8, R2 + 22, WA - 16, sh, 'Dev set', ['280 problems, 22 sets', 'Visible to the agent']);
+store(A + 8, R2 + 22, WA - 16, sh, 'Dev set', ['Lite 32, full 280', 'Visible to the agent']);
 pool(B, R2, WB, R2H, '8 GPUs · smoke running', 3, 'Train judge',
-  ['Runs solve() on dev', 'Meter stops the run', 'at the budget', 'Returns accuracy']);
+  ['Runs solve() on dev lite,', 'then on full dev', 'Meter stops the run', 'at the budget', 'Returns accuracy']);
 pool(C, R2, WC, R2H, 'Run once', 6, 'Final judge', ['Runs solve() on final set', 'Budget 4 × starter tokens', 'Score = accuracy × 100']);
 
 // row 3: calibration, the counter
