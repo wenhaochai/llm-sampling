@@ -110,3 +110,13 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Reference run: images all built after 5 builder fixes (fakeroot, bind targets, one runtime context, symbolic chmod,
   the stage's own /tmp); the 19.5 GB asset fetch from HF dropped its connection, so the asset cache was seeded from the
   local HF snapshot with every SHA-256 checked (src/seed_asset.py); relaunched (attempt 7).
+
+## Multi-budget judge (owner 2026-11-28 ~21:xx ET)
+- Owner: 「Sampling Inkling 2 Mini at a Fixed Budget 感觉不对，我的setup从来就不是fixed budget，我只是要更好的帕累托最优」;
+  popup: 多预算曲线.
+- Judge (fcs2 task/llm_sampling 2d0aa9448): solve(problems, report, model_path, budget) runs once per budget at 1, 2,
+  4, 8 x the starter's forward tokens, smallest first, each a fresh run; score = 100 x mean accuracy (area under the
+  accuracy vs log2-budget curve). The starter ignores the budget, so its curve is flat: lite 50, dev 67.9, final 64.
+- Lease 24,000 s, judge timeout 25,200 s, wq class time 3 h -> 7 h; train cumulative 48 h.
+- Exp page renamed "Pushing the Accuracy-Compute Frontier of Inkling 2 Mini"; intro, Q3/Q4, diagram and the split-v2
+  counts (final 100, dev 134) updated. Run 16 (single-budget code) cancelled; reference run relaunched on the new judge.

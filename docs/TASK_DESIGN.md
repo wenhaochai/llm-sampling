@@ -1,12 +1,18 @@
 # llm_sampling: a FrontierCS2 task in Pumpkin format (design draft)
 
 Owner 2026-11-28 02:xx ET: convert the project into a Pumpkin task in FrontierCS2 format (precedent: `cycles_h100`,
-`project/fcs2-pumpkin-cycles`); objective = accuracy at a fixed sampling budget; model = **Inkling 2 Mini**;
+`project/fcs2-pumpkin-cycles`); objective = accuracy at a fixed sampling budget (later: the accuracy-compute curve, see below); model = **Inkling 2 Mini**;
 「agent需要提交一份采样算法 能够被端到端运行」.
 
 ## The task in one sentence
-Write a sampling algorithm for Inkling 2 Mini that, given a math problem and a fixed token budget metered by the judge,
-returns one final answer, and is scored by accuracy on hidden problems.
+Write a sampling algorithm for Inkling 2 Mini that turns forward tokens into accuracy on hidden math problems, scored
+by its mean accuracy at 1, 2, 4 and 8 times the starter's forward tokens (the area under its accuracy-compute curve).
+
+Owner 2026-11-28 ~21:xx ET: 「我的setup从来就不是fixed budget，我只是要更好的帕累托最优」; popup: 多预算曲线.
+solve(problems, report, model_path, budget) is called once per budget, each a fresh run; the judge stops a run at its
+budget. Score = 100 x mean accuracy over the 4 budgets. Budget unit per suite = the starter's forward tokens on it
+(lite 1,183,820; dev 6,703,415; final 9,010,840). Wall per run = 1,200 s (lite) or 3,000 s (dev, final) x sqrt(multiple);
+lease 24,000 s; wq class time 7 h (a judge call on dev/final runs up to ~6.5 h, not resumable).
 
 ## Model
 `thinkingmachines/Inkling-2-Mini` (Apache-2.0, released 2026-11-20): looped MoE, 26.4B total / 5.4B effective active,
@@ -42,8 +48,9 @@ forward-token count (「前向 token 数」); new weights = small heads only (�
     counts exactly the positions processed, the same with CUDA graphs and eager; reset after engine init.** (LOG.md C0)
   - MTP/DSpark draft-head forwards do not count (owner 2026-11-28: 「草稿头不算」); only the main model's positions,
     including the positions that verify drafted tokens.
-- **Score** = 100 × accuracy on the final hidden set. Train calls run the same harness on the dev set and return
-  accuracy, forward tokens used, and per-item results.
+- **Score** = 100 × mean accuracy over the 4 budgets on the final hidden set (superseded the single-budget score,
+  owner 2026-11-28 ~21:xx). Train calls run the same harness on a dev suite and return the curve: accuracy, forward
+  tokens and stop reason per budget, and per-item results.
 - **Hardware**: one H100 for the agent and one for each judge.
 
 ## Data: dev / final split (owner 2026-11-28 03:xx ET: 「切分好dev/final set ... 留出一个set来当final hidden，其他用来dev」)
@@ -75,7 +82,7 @@ the score is absolute accuracy, so no base is reused.
 - Dev = every other set's problems with starter pass rate in [0.05, 0.95] at 32k: 280 problems (pass 0.521).
 - **No per-sample length cap**: only the model's context on one H100 (262,144 tokens) and the pooled budget.
   At 32k, 53% of final samples were cut, and the hard sets fail mostly by length.
-- **K = 4**: budget = 4 × the starter's forward tokens on the same set, measured once by a reference run of the
+- **K = 4** (superseded by the 1/2/4/8 curve, see the top): budget = 4 × the starter's forward tokens on the same set, measured once by a reference run of the
   starter without a length cap (final ≈ 4 × ~10M tokens; final judge ≈ 3–4 h on one H100, to be re-measured).
 
 ## Dev tiers (owner 2026-11-28 11:1x ET: 「把dev set改成多级的，切一个dev lite出来，比如就是32题，这样快速迭代，work了才上真dev」)

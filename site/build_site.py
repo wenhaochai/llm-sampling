@@ -1,4 +1,4 @@
-"""Data files of the experiment page exps/llm-sampling.html ("Sampling Inkling 2 Mini at a Fixed Budget"):
+"""Data files of the experiment page exps/llm-sampling.html ("Pushing the Accuracy-Compute Frontier of Inkling 2 Mini"):
 assets/data/lls-figs.js (figures, the epoch format of assets/article-charts.js) and assets/data/lls-record.js (the
 experiment record). Regenerate rather than hand-edit.
 
@@ -12,8 +12,8 @@ Sources
                sequence, against extra samples per prompt (C0, wq w5522), results/counter_proto/{graph,eager}_n*.json,
                graph and eager points only (no fit line: the site draws no fit or reference lines unless the owner
                asks; the least-squares slope and intercept are printed for the Details fold).
-  fig-budget   the starter's forward tokens per problem, ranked, one line each for dev lite, dev and final, with the
-               budget (4 x the starter's mean per problem) as a line. Placeholder approved by the owner 2026-11-28:
+  fig-budget   the starter's forward tokens per problem, ranked, one line each for dev lite, dev and final (the
+               starter's total on a suite is its budget unit; the judge runs 1, 2, 4 and 8 units). Placeholder approved by the owner 2026-11-28:
                axes, legend and the status word Running while calibration (wq w5642 kept, w5658 running) measures it;
                its lines are added when the calibration has finished.
   record       one row per main GPU job (M0, C0, calibration v1 and v2); other compute = every other wq job of the
@@ -141,8 +141,7 @@ def fig_budget():
     return {"title": E("Starter forward tokens per problem", "starter 每题的前向 token"),
             "quantity": E("Forward tokens", "前向 token"),
             "xlabel": E("Problems ranked by forward tokens", "按前向 token 排序的题目"), "cols": 1, "height": 200,
-            "legend": [[E("Dev lite", "dev lite"), BLUE, "line"], [E("Dev", "dev"), DEV, "line"], [E("Final", "final"), FINAL, "line"],
-                       [E("Budget: 4 × the starter's mean", "预算：starter 均值的 4 倍"), GREY, "line"]], "panels": [p]}
+            "legend": [[E("Dev lite", "dev lite"), BLUE, "line"], [E("Dev", "dev"), DEV, "line"], [E("Final", "final"), FINAL, "line"]], "panels": [p]}
 
 
 # ------------------------------------------------------------------------------------------------------------ record

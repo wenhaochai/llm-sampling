@@ -8,7 +8,7 @@ Site copy of figs/pipeline.html for exps/llm-sampling.html (bilingual labels, st
 site/export_pipeline.py renders it and writes the inline SVG into the page. Original header:
 llm-sampling task pipeline and status, 2026-11-28 11:0x ET (docs/TASK_DESIGN.md, LOG.md). Style copied from
 token-ppl/figs/pipeline_v2.html (the owner's standard flowchart). Orange = the agent's path (submission, feedback, final).
-Status in each pool's grey name. Numbers = execution order. Counts: pool_v1 1,699; dev_v1 280; final_v1 300 (M0, w5518).
+Status in each pool's grey name. Numbers = execution order. Counts: pool_v1 1,699; split v2: dev 134 (lite 32), final 100 (smallmath L6).
 -->
 <style>
   @font-face { font-family: "Sans"; src: url(../figs/fonts/InstrumentSans-Regular.ttf); font-weight: 400; }
@@ -96,16 +96,16 @@ pool(A, R1, WA, R1H, ['8 GPUs · done', '8 卡 · 完成'], 1, ['Measure', '测�
 pool(B, R1, WB, R1H, ['Pumpkin · next', 'Pumpkin · 下一步'], 5, 'Agent',
   [['Writes a vLLM patch', '写 vLLM 补丁'], ['and task/solve.py', '和 task/solve.py'], ['Reads logits and', '可读 logits'], ['hidden states', '和隐状态'], ['Small heads ≤ 16 MiB', '小头 ≤ 16 MiB']], 2, true);
 rect(C + 0.5, R1 + 24.5, WC - 1, 51, '#fff', 4, { stroke: '#F3C08F', 'stroke-width': 1 });
-block(cxC, R1 + 40, ['Final set', 'Final 集'], [['300 problems, smallmath L4–6', '300 道题，smallmath 第 4–6 级'], ['Never seen by the agent', 'agent 从未见过']]);
+block(cxC, R1 + 40, ['Final set', 'Final 集'], [['100 problems, smallmath L6', '100 道题，smallmath 第 6 级'], ['Never seen by the agent', 'agent 从未见过']]);
 
 // row 2: the dev set, the train judge, the final judge
-store(A + 8, R2 + 22, WA - 16, sh, ['Dev set', 'Dev 集'], [['Lite 32, full 280', 'lite 32 道，完整 280 道'], ['Visible to the agent', 'agent 可见']]);
+store(A + 8, R2 + 22, WA - 16, sh, ['Dev set', 'Dev 集'], [['Lite 32, full 134', 'lite 32 道，完整 134 道'], ['Visible to the agent', 'agent 可见']]);
 pool(B, R2, WB, R2H, ['8 GPUs · smoke done', '8 卡 · 冒烟测试完成'], 3, ['Train judge', '训练评测'],
-  [['Runs solve() on dev lite,', '在 dev lite 上运行 solve()，'], ['then on full dev', '再在完整 dev 上运行'], ['Meter stops the run', '用满预算时'], ['at the budget', '计量器停止运行'], ['Returns accuracy', '返回准确率']]);
-pool(C, R2, WC, R2H, ['Run once', '只运行一次'], 6, ['Final judge', '最终评测'], [['Runs solve() on final set', '在 final 集上运行 solve()'], ['Budget 4 × starter tokens', '预算 = 4 × starter 的 token'], ['Score = accuracy × 100', '得分 = 准确率 × 100']]);
+  [['Runs solve() at 1, 2, 4,', '在 starter token 的 1、2、4、'], ['8 × starter tokens', '8 倍下运行 solve()'], ['Meter stops each run', '用满预算时'], ['at its budget', '计量器停止运行'], ['Returns the curve', '返回准确率曲线']]);
+pool(C, R2, WC, R2H, ['Run once', '只运行一次'], 6, ['Final judge', '最终评测'], [['Runs solve() on final set', '在 final 集上运行 solve()'], ['at 1, 2, 4, 8 × starter', '预算 = starter 的 1、2、4、8 倍'], ['Score = mean accuracy', '得分 = 平均准确率']]);
 
 // row 3: calibration, the counter
-pool(B, R3, WB, R3H, ['8 GPUs · running', '8 卡 · 运行中'], 4, ['Calibrate', '校准'], [['Starter: 1 sample,', 'starter：每题 1 个样本，'], ['no length cap', '不限长度'], ['Budget = 4 × its tokens', '预算 = 4 × 它的 token']]);
+pool(B, R3, WB, R3H, ['8 GPUs · done', '8 卡 · 完成'], 4, ['Calibrate', '校准'], [['Starter: 1 sample,', 'starter：每题 1 个样本，'], ['no length cap', '不限长度'], ['Budget unit = its tokens', '预算单位 = 它的 token']]);
 pool(C, R3, WC, R3H, ['8 GPUs · done', '8 卡 · 完成'], 2, ['Counter', '计数器'], [['Forward tokens, inside', '在 CUDA graph 内'], ['CUDA graphs', '计前向 token'], ['Draft heads free', '草稿头不计']]);
 
 // the split: measurement to both sets (over the top to the final set)
