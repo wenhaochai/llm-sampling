@@ -5,3 +5,4 @@ wandb/
 __pycache__/
 *.pyc
 task_src/pins/wheels/*.whl
+site/wt/
