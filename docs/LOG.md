@@ -94,4 +94,4 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Note: data/final_v1.jsonl (the final suite's ids and answers) is now in a public repo; the problems are public on
   Hugging Face anyway, and the agent's sandbox has no network.
 - 2026-11-28 ~15:xx ET: exp page live at https://wenhaochai.com/exps/llm-sampling.html (owner approved by popup via
-  the controller; page commit 703999a, site main b9670a7). Later updates go to pretrain-practice from site/wt.
+  the controller; page commit 703999a, site main b9670a7). Later updates go to pre-release (renamed from pretrain-practice, owner 2026-11-28) from site/wt: fetch --prune, detach on origin/pre-release, push HEAD:pre-release.
