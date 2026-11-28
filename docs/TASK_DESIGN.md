@@ -86,6 +86,19 @@ the score is absolute accuracy, so no base is reused.
 - A train call takes `--arg suite=lite|full`; each suite has its own budget, 4 × the starter's forward tokens on it
   (calibration measures lite on its own GPU). Final judge unchanged.
 
+## Format and scope (owner 2026-11-28 ~12:xx ET)
+- **Upstream lease format** (owner: 「直接做 lease」): the task follows origin/pumpkin's current format, modelled on
+  `tasks/vllm_llm_serving_optimization` (agent leases an H100 runner only while it runs commands; model weights are a
+  pinned asset; judges lease runners). Worktree `project/fcs2-llm-sampling`, branch `task/llm_sampling` (local).
+- This needs Pumpkin-della ported to upstream b4c08dd (the pin of origin/pumpkin): worktree
+  `project/pumpkin-della-lease`, branch `della-lease` (local; the fork's remote is public, no push without asking).
+  Leases live in the engine (crates/decision, crates/runtime); a provider adds `assets()` (crates/provider/src/lib.rs:83).
+  Plan: rebase the 12 della commits; della `assets()` on the Docker provider's AssetCache, asset dirs bound read-only
+  into the Apptainer sandboxes; build and smoke on della. The live Pumpkin-della binary (wsp, token-ppl) is untouched.
+- **Patch scope: Python files only** (owner: 「只允许 Python」): any `.py` in the pinned vLLM tree plus `task/`; CUDA
+  extensions come from the pinned nightly wheel (vLLM 0.34.1rc1.dev319+g70b67cf80), never rebuilt; Triton kernels in
+  Python are allowed.
+
 ## Steps
 1. Env (vLLM nightly) and model download on vis2. [running]
 2. Measurement job: Inkling 2 Mini, 16 default samples per problem on the candidate pools → pass rates, token lengths.
