@@ -14,6 +14,7 @@ import argparse, glob, hashlib, json, os, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 SUFFIX = "\n\nPut your final answer within \\boxed{}."
+BASE_PROMPT = "Can you solve the following math problem? {} Please reason step by step, and put your final answer within \\boxed{{}}."
 
 
 def key(pid):
@@ -55,14 +56,23 @@ def make_queue(out, rows, n):
     return m
 
 
+_LIST = []
+
+
 def claim(out):
-    for f in sorted(glob.glob(os.path.join(out, "q", "*.json"))):
-        dst = os.path.join(out, "c", os.path.basename(f))
-        try:
-            os.rename(f, dst)
-            return json.load(open(dst))
-        except FileNotFoundError:
-            continue
+    """Claims the next queued sample by an atomic rename. The listing is cached and re-read only when used up, since a
+    glob over tens of thousands of files on GPFS per claim is slow."""
+    for _ in range(2):
+        if not _LIST:
+            _LIST.extend(sorted(glob.glob(os.path.join(out, "q", "*.json")), reverse=True))
+        while _LIST:
+            f = _LIST.pop()
+            dst = os.path.join(out, "c", os.path.basename(f))
+            try:
+                os.rename(f, dst)
+                return json.load(open(dst))
+            except FileNotFoundError:
+                continue
     return None
 
 
@@ -71,12 +81,12 @@ def worker(a):
     from counter_proto import COUNTER  # patches Inkling2LoopModel.forward with the in-graph counter
     from grade import grade
     from vllm import LLM, SamplingParams
-    llm = LLM("thinkingmachines/Inkling-2-Mini", max_model_len=262144, trust_remote_code=True,
+    llm = LLM(a.model, max_model_len=(a.max_tokens + 4096) if a.max_tokens else 262144, trust_remote_code=True,
               gpu_memory_utilization=0.90, seed=2000 + a.worker)
     dev = next(k for k in COUNTER if isinstance(k, torch.device))
     json.dump({"startup_forward_tokens": int(COUNTER[dev].item())},
               open(os.path.join(a.out, f"startup_w{a.worker}.json"), "w"))
-    sp = SamplingParams(n=1, temperature=1.0, max_tokens=None)
+    sp = SamplingParams(n=1, temperature=1.0, max_tokens=a.max_tokens or None)
     eng = llm.llm_engine
     flight, t_last, gen_total, t0 = {}, time.time(), 0, time.time()
     while True:
@@ -84,7 +94,10 @@ def worker(a):
             r = claim(a.out)
             if r is None:
                 break
-            rid = llm.enqueue_chat([[{"role": "user", "content": r["problem"] + SUFFIX}]], sp, use_tqdm=False)[0]
+            if a.prompt == "base":
+                rid = llm.enqueue([BASE_PROMPT.format(r["problem"])], sp, use_tqdm=False)[0]
+            else:
+                rid = llm.enqueue_chat([[{"role": "user", "content": r["problem"] + SUFFIX}]], sp, use_tqdm=False)[0]
             flight[rid.split("-")[0]] = (r, time.time())   # outputs carry the external "<n>" (calibrate.py)
         if not flight:
             break
@@ -119,7 +132,8 @@ def launch(a):
     for w, g in enumerate(gpus):
         env = dict(os.environ, CUDA_VISIBLE_DEVICES=g, VLLM_ENABLE_V1_MULTIPROCESSING="0")
         log = open(os.path.join(a.out, f"w{w}.log"), "a")
-        cmd = [sys.executable, __file__, "--worker", str(w), "--out", a.out, "--inflight", str(a.inflight)]
+        cmd = [sys.executable, __file__, "--worker", str(w), "--out", a.out, "--inflight", str(a.inflight),
+               "--model", a.model, "--prompt", a.prompt, "--max_tokens", str(a.max_tokens)]
         procs.append(subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT))
     codes = [p.wait() for p in procs]
     left = len(want - done_names(a.out))
@@ -135,5 +149,8 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=16)
     ap.add_argument("--inflight", type=int, default=64)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--model", default="thinkingmachines/Inkling-2-Mini")
+    ap.add_argument("--prompt", choices=["chat", "base"], default="chat")
+    ap.add_argument("--max_tokens", type=int, default=0, help="0 = no cap")
     a = ap.parse_args()
     worker(a) if a.worker >= 0 else launch(a)
