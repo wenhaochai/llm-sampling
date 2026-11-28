@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -J lls-smoke_snowball
 #SBATCH --gres=gpu:8
-#SBATCH --time=00:45:00
+#SBATCH --time=01:00:00
 #SBATCH --mem=400G
 #SBATCH -o /scratch/gpfs/KARTHIKN/wc9403/project/llm-sampling/logs/%x-%j.out
 #FETCHABLE
@@ -11,7 +11,14 @@ JID=${FETCHED_JOB_ID:-$SLURM_JOB_ID}
 export TMPDIR=/scratch/gpfs/KARTHIKN/wc9403/tmp/job/$JID; mkdir -p $TMPDIR; trap 'rm -rf $TMPDIR' EXIT
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_CACHE_ROOT=$TMPDIR/vllm TRITON_CACHE_DIR=$TMPDIR/triton FLASHINFER_WORKSPACE_BASE=$TMPDIR/flashinfer
 source /scratch/gpfs/KARTHIKN/wc9403/envs/llm-sampling-marin/bin/activate
+# FlashInfer's JIT needs curand.h, which the pip CUDA packages put here (w5735 failed without it)
+export CPATH=/scratch/gpfs/KARTHIKN/wc9403/envs/llm-sampling-marin/lib/python3.12/site-packages/nvidia/cu13/include${CPATH:+:$CPATH}
 cd /scratch/gpfs/KARTHIKN/wc9403/project/llm-sampling; git rev-parse --short HEAD
-python src/measure_dp.py --tag smoke_snowball --pool data/pool_v2.jsonl --limit 64 --n 4 --max_tokens 2048 --chunk 8 --meter &
-PID=$!; trap 'kill -TERM $PID 2>/dev/null; wait $PID; exit 143' TERM INT
-wait $PID
+# Step 1 (gates M0c): DP8+EP generation. Step 2: the meter check, model in-process; its result is recorded, not gating.
+python src/measure_dp.py --tag smoke_snowball --pool data/pool_v2.jsonl --limit 64 --n 4 --max_tokens 2048 --chunk 8
+rc=$?
+echo "step 1 exit $rc"
+timeout 1200 python src/measure_dp.py --tag smoke_snowball_meter --pool data/pool_v2.jsonl --limit 32 --n 4 --max_tokens 1024 --chunk 4 --meter
+echo "step 2 (meter) exit $?"
+cat results/smoke_snowball_meter/meter_rank*.json 2>/dev/null
+exit $rc

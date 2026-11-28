@@ -77,7 +77,8 @@ def rank_main(a):
     os.makedirs(out, exist_ok=True)
     llm = LLM(a.model, revision=a.revision or None, tokenizer_revision=a.revision or None,
               max_model_len=a.max_tokens + 4096, enable_expert_parallel=True, tensor_parallel_size=1,
-              gpu_memory_utilization=0.90, seed=1000 + a.rank)
+              gpu_memory_utilization=0.90, seed=1000 + a.rank,
+              **({"distributed_executor_backend": "uni"} if a.meter else {}))   # meter: model in this process
     sp = SamplingParams(n=a.n, temperature=a.temperature, max_tokens=a.max_tokens)
     startup = meter_value() if a.meter else None
     expect = 0
