@@ -76,10 +76,11 @@ def rank_main(a):
     out = os.path.join(ROOT, "results", a.tag)
     os.makedirs(out, exist_ok=True)
     llm = LLM(a.model, revision=a.revision or None, tokenizer_revision=a.revision or None,
-              max_model_len=a.max_tokens + 4096, enable_expert_parallel=True, tensor_parallel_size=1,
+              max_model_len=a.max_tokens + 6144, enable_expert_parallel=True, tensor_parallel_size=1,
               gpu_memory_utilization=0.90, seed=1000 + a.rank,
               **({"distributed_executor_backend": "uni"} if a.meter else {}))   # meter: model in this process
-    sp = SamplingParams(n=a.n, temperature=a.temperature, max_tokens=a.max_tokens)
+    from prompts import STOP, build
+    sp = SamplingParams(n=a.n, temperature=a.temperature, max_tokens=a.max_tokens, stop=STOP[a.prompt])
     startup = meter_value() if a.meter else None
     expect = 0
     t0 = time.time()
@@ -88,7 +89,7 @@ def rank_main(a):
         part = mine[c * a.chunk:(c + 1) * a.chunk]
         if os.path.exists(cf) and all(os.path.exists(os.path.join(out, f"rank{r}.c{c:04d}.jsonl.gz")) for r in range(a.dp)):
             continue                                         # every rank skips together, so the ranks stay in step
-        prompts = [BASE_PROMPT.format(p["problem"]) for p in part] or [BASE_PROMPT.format("What is 1+1?")]
+        prompts = [build(a.prompt, p["problem"]) for p in part] or [build(a.prompt, "What is 1+1?")]
         outs = llm.generate(prompts, sp, use_tqdm=False)
         expect += sum(len(o.prompt_token_ids) + sum(len(c.token_ids) for c in o.outputs) for o in outs)
         with gzip.open(cf + ".tmp", "wt") as f:
@@ -130,6 +131,7 @@ if __name__ == "__main__":
     ap.add_argument("--model", default="open-athena/snowball-67b-a2b-base-262k-qk175")
     ap.add_argument("--revision", default="11c9430da3075ef4596f92ee0af142d9d08215c1")
     ap.add_argument("--n", type=int, default=8)
+    ap.add_argument("--prompt", choices=["paper", "ps", "minerva4"], default="paper")
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--max_tokens", type=int, default=4096)
     ap.add_argument("--chunk", type=int, default=64)
