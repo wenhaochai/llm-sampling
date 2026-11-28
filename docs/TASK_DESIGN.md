@@ -78,6 +78,14 @@ the score is absolute accuracy, so no base is reused.
 - **K = 4**: budget = 4 × the starter's forward tokens on the same set, measured once by a reference run of the
   starter without a length cap (final ≈ 4 × ~10M tokens; final judge ≈ 3–4 h on one H100, to be re-measured).
 
+## Dev tiers (owner 2026-11-28 11:1x ET: 「把dev set改成多级的，切一个dev lite出来，比如就是32题，这样快速迭代，work了才上真dev」)
+- **Dev lite** (`data/dev_lite_v1.jsonl`, 32 problems ⊂ dev): starter pass rate in [0.25, 0.75] and at most 1 of 8
+  M0 samples cut at 32k, round-robin over 12 sets (src/make_dev_lite.py). Pass 0.547, mean 14k tokens per sample.
+  One run is fast; its accuracy has a standard error near 9 points, so it shows only large changes.
+- **Dev** (`data/dev_v1.jsonl`, 280 problems): the full check, standard error near 3 points.
+- A train call takes `--arg suite=lite|full`; each suite has its own budget, 4 × the starter's forward tokens on it
+  (calibration measures lite on its own GPU). Final judge unchanged.
+
 ## Steps
 1. Env (vLLM nightly) and model download on vis2. [running]
 2. Measurement job: Inkling 2 Mini, 16 default samples per problem on the candidate pools → pass rates, token lengths.
