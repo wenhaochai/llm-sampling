@@ -1,4 +1,8 @@
-"""C0b: the in-graph forward-token counter on Qwen3.5-4B-Base (vLLM Qwen3NextModel.forward, which Qwen3_5Model inherits).
+"""C0b: the in-graph forward-token counter on Qwen3.5-4B-Base (vLLM vllm/models/qwen3_5/nvidia/model.py, Qwen3_5Model.forward).
+
+The registry loads Qwen3.5 from vllm.models.qwen3_5 (on CUDA: the nvidia eager + breakable-CUDA-graph code), not from
+model_executor/models (the torch.compile version for other platforms); the first C0b run (w5724) patched the latter and
+counted nothing.
 
 Same test as src/counter_proto.py (C0, Inkling): add the step's real token count from the attention metadata's
 query_start_loc inside the model's forward (a device op, so CUDA graphs replay it), then compare the count with prompt
@@ -13,7 +17,7 @@ os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"   # engine in this process, s
 
 import torch
 from vllm.forward_context import get_forward_context
-from vllm.model_executor.models import qwen3_next
+from vllm.models.qwen3_5.nvidia import model as q35
 
 MODEL = "Qwen/Qwen3.5-4B-Base"
 PROMPT = "Can you solve the following math problem? {} Please reason step by step, and put your final answer within \\boxed{{}}."
@@ -33,7 +37,7 @@ def _real_tokens():
     return None
 
 
-_orig = qwen3_next.Qwen3NextModel.forward
+_orig = q35.Qwen3_5Model.forward
 
 
 def counted_forward(self, input_ids, positions, intermediate_tensors=None, inputs_embeds=None, **kw):
@@ -49,7 +53,7 @@ def counted_forward(self, input_ids, positions, intermediate_tensors=None, input
     return _orig(self, input_ids, positions, intermediate_tensors, inputs_embeds, **kw)
 
 
-qwen3_next.Qwen3NextModel.forward = counted_forward
+q35.Qwen3_5Model.forward = counted_forward
 
 
 def main():
