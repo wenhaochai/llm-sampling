@@ -46,3 +46,7 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   the judge resets the counter after init. CUDA graphs are 1.3–5× faster than eager (n=1: 23 s vs 113 s).
 - Updated belief: the counter design works; every counted token is a position the model really processed, prefix-cache
   hits are free, and the count cannot be lowered without changing the attention metadata the model computes with.
+
+## 2026-11-28 03:xx ET — cleanup
+- Controller: KARTHIKN file count 148.3M / 150M. Owner OK 「删」: deleted envs/llm-sampling (Qwen line, 48k files) and the
+  Qwen E1 scripts. Figures now run with `uv run --with matplotlib` or the nightly env.

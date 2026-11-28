@@ -54,7 +54,7 @@ Hypotheses, each with a prediction written before any run:
 - **H3 (cost).** A batched vLLM implementation reproduces the authors' accuracy within seed noise at ≥ 20× less GPU time.
 
 ## Steps
-1. Setup: env `envs/llm-sampling` (vLLM 0.11.0), models in the HF cache (Qwen2.5-Math-7B, -1.5B, GRPO ckpt
+1. Setup (Qwen line, stopped; env deleted 2026-11-28): env `envs/llm-sampling` (vLLM 0.11.0), models in the HF cache (Qwen2.5-Math-7B, -1.5B, GRPO ckpt
    `stellalisy/rethink_rlvr_reproduce-ground_truth-qwen2.5_math_7b-lr5e-7-kl0.00-step150`).
 2. E1 baselines (cheap, one smoke-size job): greedy; τ ∈ {0.25, 0.5, 0.7, 1.0} × 16 samples; per-sample log p and
    per-token log Z (α=4); score pass@1, majority@k, best-of-k by log p / mean log p / Σ log Z. GRPO ckpt greedy + τ=1.
