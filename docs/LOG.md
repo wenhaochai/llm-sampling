@@ -84,3 +84,12 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Upstream examples on della-vis2: hello 6/6, assets 3/3 (mounted ro), smoke 18/18 (CPU leases), and an 8-GPU variant
   of smoke 24/24 (GPU lease = wq job w5659, 8 × H100, prio 31; waited 10.5 min for a pilot, then passed every check).
 - Owner: a GPU lease of this task is 8 H100 (a whole pilot block).
+
+## 2026-11-28 ~14:xx ET — exp page; corrections
+- Exp page drafted (site worktree project/llm-sampling/site/wt, slug llm-sampling); owner approved the Q3 placeholder
+  (starter tokens per problem), not Q4; repo wenhaochai/llm-sampling made public after a leak scan (no keys found).
+- Corrections from the page build: after the regrade, M0 overall pass is 0.584 (not 0.573); final has 107 problems in
+  [0.1, 0.9] and 114 never solved (not 111/116). The counter's least-squares fit is 31.5 tokens per extra sample + 1.9;
+  CUDA graphs are 2.4–5x faster than eager.
+- Note: data/final_v1.jsonl (the final suite's ids and answers) is now in a public repo; the problems are public on
+  Hugging Face anyway, and the agent's sandbox has no network.
