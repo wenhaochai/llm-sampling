@@ -15,7 +15,8 @@ With proposal q(x_t|x_<t) = p(x_t|x_<t)^α / Z_t, Z_t = Σ_v p(v|x_<t)^α, the M
 
 so the chain accepts the suffix whose path passes through lower total Rényi-α entropy. Power sampling = low-temperature
 samples plus a filter for "confident paths". log Z_t ≤ 0, so the sum also prefers shorter suffixes.
-This is exact for the released code (its `log_r` reduces to this identity).
+This is exact for the released code (its `log_r` reduces to this identity). Known already: Power-SMC (2602.10273) states
+the same identity for SMC weights; "A Critical Look" (2610.13653) shows MH at α=4 acts as likelihood hill-climbing.
 
 ## Things in the released code that matter
 1. `random.seed(0)` is fixed; `--seed` is never used to seed anything (torch sampling stays unseeded, so seeds still differ).
@@ -23,6 +24,16 @@ This is exact for the released code (its `log_r` reduces to this identity).
    current suffix; the current's tail is dropped from the ratio. The chain then targets something other than p^α.
 3. The baselines are one sample each (τ=1, τ=0.25). There is no compute-matched baseline: power sampling uses ~8.8× the
    tokens of one sample (paper's own estimate), and HF `generate` runs one sequence at a time with no batching.
+
+## Literature (digest 2026-11-28, details in LOG.md)
+- Independent reruns of KD's MH on Qwen2.5-Math-7B give 71.4±0.6 (2605.04542) and 72.1–73.1 (2605.30327), not 74.8.
+  Several papers copy 74.8 without rerunning.
+- Matched-compute evidence conflicts across papers: SC@16 0.789 > MH 0.748 (2601.21590); τ-BoN@4 by mean log p 0.756 >
+  rerun MH 0.714 (2605.04542); BoN@64 by log p 71.4 < Power-SMC 76.1 (2602.10273). Mean vs sum ranking: 67.2 vs 62.6.
+- No paper runs KD's MH, greedy, a temperature grid, BoN-mean/sum and SC in one codebase and one grader at matched tokens
+  with CIs. Greedy appears in none.
+- Zenn & Geiping (2606.27359): log p predicts correctness across prompts, not across samples of one prompt.
+  So the gain may come from avoiding broken samples (no answer, truncation, loops), not from ranking good reasoning.
 
 ## The question
 Does power sampling beat a compute-matched, verifier-free baseline from the same base model, and which property of the
@@ -32,8 +43,10 @@ Hypotheses, each with a prediction written before any run:
 - **H0 (reproduction).** Authors' code, Qwen2.5-Math-7B, MATH500, 1 seed: power 0.73–0.76, τ=0.25 0.67–0.70, τ=1 0.48–0.52.
 - **H1 (matched compute).** Best-of-9 τ=0.25 samples ranked by Σ log Z_t (the MH criterion) or by log p reaches ≥ 0.73.
   Majority vote over 9 τ=0.25 samples reaches ~0.78 (needs answer extraction, so not fully general; reported as reference).
-- **H2 (mechanism).** Among a question's samples, lower cumulative Rényi entropy predicts correctness; the gain comes from
-  this ranking, not from MCMC exploration. Test: power sampling vs best-of-N by the same score at equal tokens.
+- **H2 (mechanism, the sharp one).** The gain over a τ=0.25 sample is avoiding broken samples (no boxed answer, cut at
+  3072 tokens, repetition loops), not picking better reasoning among well-formed ones. Prediction: ≥ 60% of the τ=0.25
+  failures that power sampling fixes are broken samples; restricted to well-formed samples, within-prompt log p (or Σ log Z)
+  has AUROC ≤ 0.6 for correctness; a "discard broken, then pick any" baseline closes most of the gap.
 - **H3 (cost).** A batched vLLM implementation reproduces the authors' accuracy within seed noise at ≥ 20× less GPU time.
 
 ## Steps
