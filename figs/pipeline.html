@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>llm-sampling pipeline</title>
+<!--
+llm-sampling task pipeline and status, 2026-11-28 11:0x ET (docs/TASK_DESIGN.md, LOG.md). Style copied from
+token-ppl/figs/pipeline_v2.html (the owner's standard flowchart). Orange = the agent's path (submission, feedback, final).
+Status in each pool's grey name. Numbers = execution order. Counts: pool_v1 1,699; dev_v1 280; final_v1 300 (M0, w5518).
+-->
+<style>
+  @font-face { font-family: "Sans"; src: url(fonts/InstrumentSans-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: "Sans"; src: url(fonts/InstrumentSans-Medium.ttf); font-weight: 500; }
+  @font-face { font-family: "Sans"; src: url(fonts/InstrumentSans-SemiBold.ttf); font-weight: 600; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-kerning: normal; }
+  svg { display: block; overflow: visible; }
+  svg text { font-family: "Sans", "DejaVu Sans", sans-serif; font-size: 8px; font-weight: 400; fill: #1b1b1d; }
+  svg text.h { font-size: 9.6px; font-weight: 600; }
+  svg text.pool { fill: #6b6b6b; }
+  svg text.n { font-size: 8px; font-weight: 600; fill: #fff; }
+</style>
+</head>
+<body>
+<svg id="fig" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('fig');
+const WIDTH = 504;
+const FRAME = '#F2F2F2', COPY = '#E6E6E6', EDGE = '#BDBDBD', TINT = '#FBE3CC', OR = '#E77500', STORE = '#E6E6E6', STORE_TOP = '#F2F2F2',
+  DASH = '#555555', INK = '#1b1b1d';
+
+function el(tag, attrs, parent = svg) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e); return e;
+}
+function text(x, y, str, cls = '', a = {}) {
+  const t = el('text', { x, y, 'text-anchor': 'middle', ...a }); if (cls) t.setAttribute('class', cls); t.textContent = str; return t;
+}
+const LH = 10.2;                                       // body line height
+// a title and body lines, centred at cx, starting at baseline y
+function block(cx, y, title, body) {
+  text(cx, y, title, 'h');
+  body.forEach((s, i) => text(cx, y + 12.5 + i * LH, s));
+}
+const blockH = n => 12.5 + (n - 1) * LH;              // from the title baseline to the last baseline
+const rect = (x, y, w, h, fill, rx = 4, a = {}) => el('rect', { x, y, width: w, height: h, rx, fill, ...a });
+// a box with shadow copies behind it (a pool of workers)
+function stacked(x, y, w, h, copies = 2, main = false) {
+  const edge = main ? OR : EDGE;
+  for (let k = copies; k >= 1; k--) rect(x - 3 * k, y - 3 * k, w, h, main ? '#FDF1E5' : COPY, 3, { stroke: edge, 'stroke-width': 0.6 });
+  rect(x, y, w, h, '#fff', 3, { stroke: edge, 'stroke-width': main ? 1.1 : 0.7 });
+}
+function num(x, y, n) { el('circle', { cx: x, cy: y, r: 7, fill: INK }); text(x, y + 2.9, String(n), 'n'); }
+function store(x, y, w, h, title, body) {
+  const ry = 5, cx = x + w / 2;
+  el('path', { d: `M${x},${y + ry} L${x},${y + h - ry} A${w / 2},${ry} 0 0 0 ${x + w},${y + h - ry} L${x + w},${y + ry}`, fill: STORE });
+  el('ellipse', { cx, cy: y + ry, rx: w / 2, ry, fill: STORE_TOP, stroke: STORE, 'stroke-width': 0.8 });
+  block(cx, y + ry + (h - ry - blockH(body.length + 1)) / 2 + 6.5, title, body);
+}
+// a pool: light frame, grey pool name, stacked inner box with the stage's text, number on the frame's corner
+function pool(x, y, w, h, name, n, title, body, copies = 2, main = false) {
+  rect(x, y, w, h, FRAME, 5);
+  text(x + w / 2, y + 12, name, 'pool');
+  const ix = x + 6 + 3 * copies, iy = y + 18 + 3 * copies, iw = w - 12 - 3 * copies, ih = h - 24 - 3 * copies;
+  stacked(ix, iy, iw, ih, copies, main);
+  block(ix + iw / 2, iy + (ih - blockH(body.length + 1)) / 2 + 7, title, body);
+  num(x + 1, y + 1, n);
+}
+
+const defs = el('defs', {});
+for (const [id, c] of [['a', INK], ['aO', OR], ['aD', DASH]]) {
+  const m = el('marker', { id, viewBox: '0 0 8 8', refX: 7.5, refY: 4, markerWidth: 5.5, markerHeight: 5.5, orient: 'auto' }, defs);
+  el('path', { d: 'M0,0.6L8,4L0,7.4Z', fill: c }, m);
+}
+// kind: '' plain black, 'main' orange (the main path), 'dash' dark grey dashed (only sometimes)
+const line = (pts, kind = '') => el('polyline', { points: pts.map(p => p.join(',')).join(' '), fill: 'none',
+  stroke: kind === 'main' ? OR : kind === 'dash' ? DASH : INK, 'stroke-width': kind === 'main' ? 1.1 : 0.8, 'stroke-linejoin': 'round',
+  'marker-end': `url(#${kind === 'main' ? 'aO' : kind === 'dash' ? 'aD' : 'a'})`, ...(kind === 'dash' ? { 'stroke-dasharray': '2.4 2' } : {}) });
+
+// columns and rows
+const A = 18, WA = 132, B = 188, WB = 126, C = 352, WC = 148;
+const cxA = A + WA / 2, cxB = B + WB / 2, cxC = C + WC / 2;
+
+(async () => {
+await Promise.all(['600 10px Sans', '400 10px Sans'].map(f => document.fonts.load(f)));
+const R1 = 14, R1H = 100, R2 = 142, R2H = 100, R3 = 274, R3H = 84, sh = 56;
+
+// row 1: measurement, the agent, the hidden final set
+pool(A, R1, WA, R1H, '8 GPUs · done', 1, 'Measure', ['Inkling 2 Mini', '1,699 problems × 8', '32k cap, pass 0.573']);
+pool(B, R1, WB, R1H, 'Pumpkin · next', 5, 'Agent',
+  ['Writes a vLLM patch', 'and task/solve.py', 'Reads logits and', 'hidden states', 'Small heads ≤ 16 MiB'], 2, true);
+rect(C + 0.5, R1 + 24.5, WC - 1, 51, '#fff', 4, { stroke: '#F3C08F', 'stroke-width': 1 });
+block(cxC, R1 + 40, 'Final set', ['300 problems, smallmath L4–6', 'Never seen by the agent']);
+
+// row 2: the dev set, the train judge, the final judge
+store(A + 8, R2 + 22, WA - 16, sh, 'Dev set', ['280 problems, 22 sets', 'Visible to the agent']);
+pool(B, R2, WB, R2H, '8 GPUs · smoke running', 3, 'Train judge',
+  ['Runs solve() on dev', 'Meter stops the run', 'at the budget', 'Returns accuracy']);
+pool(C, R2, WC, R2H, 'Run once', 6, 'Final judge', ['Runs solve() on final set', 'Budget 4 × starter tokens', 'Score = accuracy × 100']);
+
+// row 3: calibration, the counter
+pool(B, R3, WB, R3H, '8 GPUs · next', 4, 'Calibrate', ['Starter: 1 sample,', 'no length cap', 'Budget = 4 × its tokens']);
+pool(C, R3, WC, R3H, '8 GPUs · done', 2, 'Counter', ['Forward tokens, inside', 'CUDA graphs', 'Draft heads free']);
+
+// the split: measurement to both sets (over the top to the final set)
+line([[cxA, R1 + R1H], [cxA, R2 + 22]]);
+const yt = R1 - 10;
+line([[cxA + 30, R1], [cxA + 30, yt], [cxC, yt], [cxC, R1 + 24]]);
+text((cxA + cxC) / 2, yt - 4, 'split by pass rate');
+// the agent's path (orange): submission down, accuracy up, final submission to the final judge
+line([[cxB - 24, R1 + R1H], [cxB - 24, R2 - 1]], 'main');
+text(cxB - 28, (R1 + R1H + R2) / 2 + 3, 'submission', '', { 'text-anchor': 'end' });
+line([[cxB + 24, R2], [cxB + 24, R1 + R1H + 1]], 'main');
+text(cxB + 28, (R1 + R1H + R2) / 2 + 3, 'accuracy', '', { 'text-anchor': 'start' });
+const xf = B + WB + 14, yf = R1 + 30, yj = R2 + 60;
+line([[B + WB, yf], [xf, yf], [xf, yj], [C - 1, yj]], 'main');
+text(xf + 4, R1 + 92, 'final', '', { 'text-anchor': 'start' });
+text(xf + 4, R1 + 102, 'submission', '', { 'text-anchor': 'start' });
+// inputs where they are used (dashed)
+line([[A + WA - 8, R2 + 22 + sh / 2], [B - 1, R2 + 22 + sh / 2]], 'dash');
+line([[cxA, R2 + 22 + sh], [cxA, R3 + R3H / 2], [B - 1, R3 + R3H / 2]], 'dash');
+line([[cxC, R1 + 75], [cxC, R2 - 1]], 'dash');
+// budget from calibration; the meter from the counter
+line([[cxB, R3], [cxB, R2 + R2H + 1]]);
+text(cxB + 4, (R2 + R2H + R3) / 2 + 3, 'budget', '', { 'text-anchor': 'start' });
+line([[cxC, R3], [cxC, R2 + R2H + 1]]);
+text(cxC + 4, (R2 + R2H + R3) / 2 + 3, 'meter', '', { 'text-anchor': 'start' });
+
+const bb = svg.getBBox(), H = Math.ceil(bb.y + bb.height - Math.min(0, bb.y) + 3);
+svg.setAttribute('viewBox', `0 ${Math.min(0, bb.y) - 1} ${WIDTH} ${H}`);
+svg.setAttribute('width', WIDTH + 'pt'); svg.setAttribute('height', H + 'pt');
+document.title = JSON.stringify({ w: WIDTH, h: H, x0: bb.x, x1: bb.x + bb.width });
+})();
+</script>
+</body>
+</html>
