@@ -34,7 +34,7 @@ with sync_playwright() as p:
             r = pg.evaluate(CHECK)
             print(w, lang, json.dumps(r, ensure_ascii=False), "errors:", [e for e in errs if "favicon" not in e][:5])
             pg.screenshot(path=str(out / f"page-{w}-{lang}.png"), full_page=True)
-            for f in ("fig-m0", "fig-counter", "pipeline"):
+            for f in ("fig-m0", "fig-counter", "fig-budget", "pipeline"):
                 pg.locator("#" + f).screenshot(path=str(out / f"{f}-{w}-{lang}.png"))
             pg.close()
     b.close()

@@ -10,11 +10,17 @@ Sources
                2026-11-28 regrade), with a second panel: the share of each set's samples cut at 32k (field cut).
   fig-counter  figs/counter_check.py, ported: tokens the in-graph counter adds beyond prompt + generated - 1 per
                sequence, against extra samples per prompt (C0, wq w5522), results/counter_proto/{graph,eager}_n*.json,
-               with the least-squares line through both modes.
+               graph and eager points only (no fit line: the site draws no fit or reference lines unless the owner
+               asks; the least-squares slope and intercept are printed for the Details fold).
+  fig-budget   the starter's forward tokens per problem, ranked, one line each for dev lite, dev and final, with the
+               budget (4 x the starter's mean per problem) as a line. Placeholder approved by the owner 2026-11-28:
+               axes, legend and the status word Running while calibration (wq w5642 kept, w5658 running) measures it;
+               its lines are added when the calibration has finished.
   record       one row per main GPU job (M0, C0, calibration v1 and v2); other compute = every other wq job of the
-               project (smoke tests, the harness smoke, the Pumpkin lease smoke).
+               project (smoke tests, the harness smoke, the Pumpkin lease smoke). Code = the public repo at the last
+               origin/main commit made before the job started (30 s grace), github.com/wenhaochai/llm-sampling.
 """
-import argparse, collections, datetime as dt, glob, json, os, time
+import argparse, collections, datetime as dt, glob, json, os, subprocess, time
 from zoneinfo import ZoneInfo
 
 SITE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -26,6 +32,7 @@ E = lambda en, zh: {"en": en, "zh": zh}
 # GM2 tones as in figs/m0_pass.py (blue 400 for dev, red 400 for final) and figs/counter_check.py (blue, light blue)
 DEV, FINAL = "#669DF6", "#EE675C"
 BLUE, LIGHT, GREY = "#1A73E8", "#8AB4F8", "#9AA0A6"
+REPO = "https://github.com/wenhaochai/llm-sampling"
 
 NAMES = {"aime_old": "AIME 2000–2024", "aime_2025": "AIME 2025", "aime_2026": "AIME 2026", "brumo_2025": "BRUMO 2025",
          "smt_2025": "SMT 2025", "cmimc_2025": "CMIMC 2025", "hmmt_feb_2025": "HMMT Feb 2025", "hmmt_nov_2025": "HMMT Nov 2025",
@@ -117,15 +124,25 @@ def fig_counter():
     b = my - a * mx
     p = {"xlim": [-6, 120], "ylim": [0, 4400], "xticks": [[0, "0"], [16, "16"], [48, "48"], [112, "112"]],
          "yticks": [[v, f"{v:,}"] for v in range(0, 4001, 1000)],
-         "marks": [{"type": "line", "color": GREY, "width": 1.4, "alpha": 1.0, "pts": [[0, round(b, 1)], [112, round(b + 112 * a, 1)]]},
-                   {"type": "rings", "color": LIGHT, "pts": pts["eager"]},
+         "marks": [{"type": "rings", "color": LIGHT, "pts": pts["eager"]},
                    {"type": "dots", "color": BLUE, "r": 2.6, "pts": pts["graph"]}]}
     fig = {"title": E("Forward-token counter", "前向 token 计数器"),
            "quantity": E("Counted tokens beyond prompt and output", "超出提示与输出的计数 token"),
            "xlabel": E("Extra samples drawn", "额外抽取的样本数"), "cols": 1, "height": 200,
-           "legend": [[E("CUDA graphs", "CUDA graph"), BLUE, "dot"], [E("Eager", "eager 模式"), LIGHT, "ring"],
-                      [E("Least-squares line", "最小二乘直线"), GREY, "line"]], "panels": [p]}
+           "legend": [[E("CUDA graphs", "CUDA graph"), BLUE, "dot"], [E("Eager", "eager 模式"), LIGHT, "ring"]], "panels": [p]}
     return fig, {"slope": round(a, 2), "intercept": round(b, 1), "points": pts, "seconds_warmup": {f"{k[0]}_n{k[1]}": v for k, v in sec.items()}}
+
+
+# ------------------------------------------------------------------------------------------------------------ fig 3
+def fig_budget():
+    """Placeholder while calibration runs (owner-approved 2026-11-28): axes, legend and the status word."""
+    p = {"xlim": [0, 1], "ylim": [0, 280000], "xticks": [[0, "0%"], [0.5, "50%"], [1, "100%"]],
+         "yticks": [[0, "0"], [100000, "100k"], [200000, "200k"]], "marks": [], "empty": E("Running", "运行中")}
+    return {"title": E("Starter forward tokens per problem", "starter 每题的前向 token"),
+            "quantity": E("Forward tokens", "前向 token"),
+            "xlabel": E("Problems ranked by forward tokens", "按前向 token 排序的题目"), "cols": 1, "height": 200,
+            "legend": [[E("Dev lite", "dev lite"), BLUE, "line"], [E("Dev", "dev"), DEV, "line"], [E("Final", "final"), FINAL, "line"],
+                       [E("Budget: 4 × the starter's mean", "预算：starter 均值的 4 倍"), GREY, "line"]], "panels": [p]}
 
 
 # ------------------------------------------------------------------------------------------------------------ record
@@ -136,9 +153,21 @@ def iso(ts):
 MAIN = {  # wq id: (setup, figure or question)
     5518: (E("Starter, 8 samples per problem", "starter，每题 8 个样本"), {"figs": [[None, "fig-m0"]]}),
     5522: (E("Forward-token counter, graphs and eager", "前向 token 计数器，graph 与 eager"), {"figs": [[None, "fig-counter"]]}),
-    5642: (E("Starter budget, problems in chunks of four", "starter 预算，每 4 题一组"), {"q": "h-q3"}),
-    5658: (E("Starter budget, continuous refill", "starter 预算，连续补位"), {"q": "h-q3"}),
+    5642: (E("Starter budget, problems in chunks of four", "starter 预算，每 4 题一组"), {"figs": [[None, "fig-budget"]]}),
+    5658: (E("Starter budget, continuous refill", "starter 预算，连续补位"), {"figs": [[None, "fig-budget"]]}),
 }
+
+
+def commits():
+    """[(commit time, full sha)] of origin/main, oldest first: the code links point only at pushed commits."""
+    out = subprocess.run(["git", "-C", ROOT, "log", "--format=%ct %H", "origin/main"], capture_output=True, text=True, check=True).stdout
+    return sorted((int(t), h) for t, h in (l.split() for l in out.splitlines()))
+
+
+def code_at(cs, ts):
+    """The repo at the last origin/main commit made before ts (30 s grace: a commit made as the job was submitted)."""
+    before = [h for t, h in cs if t <= ts + 30]
+    return f"{REPO}/tree/{before[-1]}" if before else REPO
 PROJECTS = ("llm-sampling", "Pumpkin-lease")   # Pumpkin-lease: the 8-H100 lease smoke of the Pumpkin-della port (P1)
 
 
@@ -162,7 +191,7 @@ def jobs():
 
 
 def record():
-    rows, cost = [], {"main": [0.0, 0], "other": [0.0, 0]}
+    rows, cost, cs = [], {"main": [0.0, 0], "other": [0.0, 0]}, commits()
     for i, s, t, segs in jobs():
         g = s.get("gpus") or 0
         h = sum(((b or NOW) - a) / 3600 for a, b in segs)
@@ -173,10 +202,11 @@ def record():
             continue
         setup, where = MAIN[i]
         st = t.get("state")
-        rows.append({"setup": setup, "job": f"w{i}", "gpus": g, "hours": round(h, 2), "url": "none", "code": "",
+        rows.append({"setup": setup, "job": f"w{i}", "gpus": g, "hours": round(h, 2), "url": "none",
+                     "code": code_at(cs, segs[0][0] if segs else s["submitted"]),
                      "segments": [[iso(a), iso(b) if b else None] for a, b in segs], "submitted": iso(s["submitted"]),
                      "state": {"running": "running", "queued": "queued", "cancelled": "stopped", "failed": "failed"}.get(st, ""),
-                     **where, **({} if "figs" in where else {"figs": []})})
+                     **where})
     return {"rows": rows, "cost": {k: {"h100_hours": round(v[0], 1), "jobs": v[1]} for k, v in cost.items()}}
 
 
@@ -186,7 +216,7 @@ def main():
     a = ap.parse_args()
     m0, m0s = fig_m0()
     ctr, cs = fig_counter()
-    F = {"fig-m0": m0, "fig-counter": ctr}
+    F = {"fig-m0": m0, "fig-counter": ctr, "fig-budget": fig_budget()}
     R = record()
     head = "/* Generated by llm-sampling site/build_site.py; regenerate rather than hand-edit. */\n"
     d = os.path.join(a.site, "assets/data")
@@ -194,7 +224,7 @@ def main():
     open(os.path.join(d, "lls-record.js"), "w").write(head + "window.LLS_RECORD = " + json.dumps(R, ensure_ascii=False, separators=(",", ":")) + ";\n")
     print("fig-m0:", json.dumps({k: v for k, v in m0s.items() if k != "sets"}))
     print("fig-counter:", json.dumps(cs))
-    print("record:", [(r["job"], r["hours"], r["state"]) for r in R["rows"]], R["cost"])
+    print("record:", [(r["job"], r["hours"], r["state"], r["code"].rsplit("/", 1)[-1][:9]) for r in R["rows"]], R["cost"])
 
 
 if __name__ == "__main__":
