@@ -53,23 +53,30 @@ def worker(a):
     llm = LLM(MODEL, max_model_len=a.max_tokens + 2048, seed=7919 * (a.seed + 1) + a.worker,
               gpu_memory_utilization=0.90, trust_remote_code=True)
     sp = SamplingParams(n=a.n, temperature=a.temperature, max_tokens=a.max_tokens, logprobs=0)
-    msgs = [[{"role": "user", "content": p["problem"] + SUFFIX}] for p in mine]
     t0 = time.time()
-    outs = llm.chat(msgs, sp, use_tqdm=False)
-    n_ok = n_all = 0
-    with gzip.open(fn + ".jsonl.gz", "wt") as f:
-        for p, o in zip(mine, outs):
-            for k, c in enumerate(o.outputs):
-                pred, ok = grade(c.text, p["answer"])
-                lp = sum(d[t].logprob for t, d in zip(c.token_ids, c.logprobs)) if c.logprobs else None
-                f.write(json.dumps(dict(id=p["id"], k=k, n_tok=len(c.token_ids), finish=c.finish_reason,
-                                        pred=pred, correct=ok, sum_logp=lp, text=c.text)) + "\n")
-                n_ok += ok
-                n_all += 1
-    gen = sum(len(c.token_ids) for o in outs for c in o.outputs)
+    n_ok = n_all = gen = 0
+    for c0 in range(0, len(mine), a.chunk):
+        cf = f"{fn}.c{c0:05d}.jsonl.gz"
+        if os.path.exists(cf):
+            continue
+        part = mine[c0:c0 + a.chunk]
+        outs = llm.chat([[{"role": "user", "content": p["problem"] + SUFFIX}] for p in part], sp, use_tqdm=False)
+        with gzip.open(cf + ".tmp", "wt") as f:
+            for p, o in zip(part, outs):
+                for k, c in enumerate(o.outputs):
+                    pred, ok = grade(c.text, p["answer"])
+                    lp = sum(d[t].logprob for t, d in zip(c.token_ids, c.logprobs)) if c.logprobs else None
+                    f.write(json.dumps(dict(id=p["id"], k=k, n_tok=len(c.token_ids), finish=c.finish_reason,
+                                            pred=pred, correct=ok, sum_logp=lp, text=c.text)) + "\n")
+                    n_ok += ok
+                    n_all += 1
+                    gen += len(c.token_ids)
+        os.replace(cf + ".tmp", cf)
+        print(f"[w{a.worker}] chunk {c0}: {n_all} samples so far, acc {n_ok / max(n_all, 1):.3f}, "
+              f"{gen / (time.time() - t0):.0f} tok/s", flush=True)
     dt = time.time() - t0
-    open(fn + ".done", "w").write(f"{dt:.0f}s {gen} tok {gen / dt:.0f} tok/s acc {n_ok / max(n_all, 1):.3f}\n")
-    print(f"[w{a.worker}] {len(mine)} problems, acc {n_ok / max(n_all, 1):.3f}, {gen} tok, {gen / dt:.0f} tok/s", flush=True)
+    open(fn + ".done", "w").write(f"{dt:.0f}s {gen} tok this run, acc {n_ok / max(n_all, 1):.3f}\n")
+    print(f"[w{a.worker}] {len(mine)} problems, acc {n_ok / max(n_all, 1):.3f}, {gen} tok, {gen / max(dt, 1):.0f} tok/s", flush=True)
 
 
 def launch(a):
@@ -96,6 +103,7 @@ if __name__ == "__main__":
     ap.add_argument("--max_tokens", type=int, default=32768)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--chunk", type=int, default=64)
     ap.add_argument("--worker", type=int, default=-1)
     ap.add_argument("--n_workers", type=int, default=1)
     a = ap.parse_args()

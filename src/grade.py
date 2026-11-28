@@ -26,6 +26,10 @@ def last_boxed(s):
 def _norm(a):
     a = a.strip().strip("$").replace(",", "").replace("\\!", "").replace(" ", "")
     a = re.sub(r"^\\text\{(.*)\}$", r"\1", a)
+    a = re.sub(r"\^\{?\\circ\}?$", "", a)
+    a = re.sub(r"\\%$|%$", "", a)
+    a = re.sub(r"\\(text|mathrm)\{[a-zA-Z ]*\}$", "", a)
+    a = re.sub(r"^[a-zA-Z]\s*=", "", a)
     return a
 
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -J lls-measure
 #SBATCH --gres=gpu:8
-#SBATCH --time=01:00:00
+#SBATCH --time=06:00:00
 #SBATCH --mem=400G
 #SBATCH -o /scratch/gpfs/KARTHIKN/wc9403/project/llm-sampling/logs/%x-%j.out
 #FETCHABLE
@@ -15,5 +15,8 @@ cd /scratch/gpfs/KARTHIKN/wc9403/project/llm-sampling
 git rev-parse --short HEAD; nvidia-smi -L; python -c "import vllm; print(vllm.__version__)"
 case "${1:-smoke}" in
   smoke) python src/measure.py --tag measure_smoke --limit 3 --n 4 --max_tokens 16384 ;;
-  full)  python src/measure.py --tag measure_v1 --n 8 --max_tokens 32768 ;;
+  full)  # resumable: chunk files are skipped on restart; a stop signal exits 143 so wq requeues
+          python src/measure.py --tag measure_v1 --n 8 --max_tokens 32768 --chunk 128 &
+          PID=$!; trap 'kill -TERM $PID 2>/dev/null; wait $PID; exit 143' TERM INT
+          wait $PID ;;
 esac
