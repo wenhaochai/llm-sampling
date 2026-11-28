@@ -77,14 +77,14 @@ def worker(a):
             if r is None:
                 break
             rid = llm.enqueue_chat([[{"role": "user", "content": r["problem"] + SUFFIX}]], sp, use_tqdm=False)[0]
-            flight[rid] = (r, time.time())
+            # enqueue_chat returns the engine's internal id ("<n>-<suffix>"); outputs carry the external "<n>"
+            flight[rid.split("-")[0]] = (r, time.time())
         if not flight:
             break
         for o in eng.step():
             if not o.finished:
                 continue
-            rid = o.request_id if o.request_id in flight else next(k for k in flight if o.request_id.startswith(k))
-            r, ts = flight.pop(rid)
+            r, ts = flight.pop(o.request_id.split("-")[0])
             c = o.outputs[0]
             pred, ok = grade(c.text, r["answer"])
             rec = dict(id=r["id"], suite=r["suite"], prompt_tok=len(o.prompt_token_ids), gen_tok=len(c.token_ids),
