@@ -39,7 +39,8 @@ forward-token count (「前向 token 数」); new weights = small heads only (�
     (`vllm/models/inkling2/nvidia/loop.py:321`) does not run per step. The counter must run on the device inside the
     captured graph (e.g. an atomic add of the step's real token count in the embedding op) or in a protected per-step
     host hook. To be prototyped before the judge is written.
-  - Open: whether MTP/DSpark draft-head forwards count (proposal: count at 1/10 of a main-model token, or free).
+  - MTP/DSpark draft-head forwards do not count (owner 2026-11-28: 「草稿头不算」); only the main model's positions,
+    including the positions that verify drafted tokens.
 - **Score** = 100 × accuracy on the final hidden set. Train calls run the same harness on the dev set and return
   accuracy, forward tokens used, and per-item results.
 - **Hardware**: one H100 for the agent and one for each judge.
