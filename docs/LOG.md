@@ -50,3 +50,12 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 ## 2026-11-28 03:xx ET — cleanup
 - Controller: KARTHIKN file count 148.3M / 150M. Owner OK 「删」: deleted envs/llm-sampling (Qwen line, 48k files) and the
   Qwen E1 scripts. Figures now run with `uv run --with matplotlib` or the nightly env.
+
+## M0 result (w5518, done 2026-11-28 ~07:5x ET; analysed 10:4x)
+- 1,699 problems × 8 samples, 32k cap, 241M tokens, ~3.8 h on 8 H100 (≈2,200 tok/s/GPU). Overall pass 0.573.
+- Near ceiling: AIME (old 0.964, 2025 0.896, 2026 0.887), BRUMO 0.929, SMT 0.870, smallmath L1–L3 0.97–0.99.
+- Hard: arXivMath 0.00–0.22, Apex 0.03/0.16, smallmath L6 0.111; 42–95% of their samples cut at 32k.
+- smallmath L4–L6: 300 problems, pass 0.436, band 111, zero 116, pass@8 0.613, mean 24k tokens, 53% cut.
+- Prediction check (LOG M0 hypothesis): AIME-old > 85% ✓ (0.964); BeyondAIME and Omni ≥7 in 20–70% ✓ (0.544, 0.498);
+  mean length 8–15k ✗ (17.8k overall, capped); 300–500 band problems ✓ (408).
+- Owner decisions: final = smallmath L4–L6; no length cap; K = 4. Files: data/final_v1.jsonl (300), data/dev_v1.jsonl (280).

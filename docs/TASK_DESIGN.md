@@ -69,6 +69,15 @@ arXivMath 08/26–09/26 (110 problems, research level) with the integer-answer s
 M0 measures the starter (8 samples per problem) on all 1,699. Selection uses these samples only to pick sets and bands;
 the score is absolute accuracy, so no base is reused.
 
+## Decisions after M0 (owner popups, 2026-11-28 ~10:5x ET)
+- Final hidden set = **smallmath levels 4–6** (300 problems; starter pass 0.436 at 32k; 111 in the 0.1–0.9 band,
+  116 never solved in 8 samples; pass@8 0.613).
+- Dev = every other set's problems with starter pass rate in [0.05, 0.95] at 32k: 280 problems (pass 0.521).
+- **No per-sample length cap**: only the model's context on one H100 (262,144 tokens) and the pooled budget.
+  At 32k, 53% of final samples were cut, and the hard sets fail mostly by length.
+- **K = 4**: budget = 4 × the starter's forward tokens on the same set, measured once by a reference run of the
+  starter without a length cap (final ≈ 4 × ~10M tokens; final judge ≈ 3–4 h on one H100, to be re-measured).
+
 ## Steps
 1. Env (vLLM nightly) and model download on vis2. [running]
 2. Measurement job: Inkling 2 Mini, 16 default samples per problem on the candidate pools → pass rates, token lengths.

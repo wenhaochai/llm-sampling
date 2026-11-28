@@ -10,8 +10,8 @@ SUFFIX = "\n\nPut your final answer within \\boxed{}."
 
 def solve(problems, report, model_path):
     from vllm import LLM, SamplingParams
-    llm = LLM(model_path, max_model_len=34816, trust_remote_code=True, gpu_memory_utilization=0.90)
-    params = SamplingParams(n=1, temperature=1.0, max_tokens=32768)
+    llm = LLM(model_path, max_model_len=262144, trust_remote_code=True, gpu_memory_utilization=0.90)
+    params = SamplingParams(n=1, temperature=1.0, max_tokens=None)   # no length cap: up to the context
     outs = llm.chat([[{"role": "user", "content": p + SUFFIX}] for p in problems], params, use_tqdm=False)
     for i, o in enumerate(outs):
         report(i, o.outputs[0].text)
