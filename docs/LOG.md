@@ -75,3 +75,12 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   94 of 96 done in 40 min, prompt tokens equal v1's on all 94 overlapping problems, accuracy 0.755, longest sample
   187,151 tokens (the 2 unfinished ones were longer still). 6 in flight per GPU gave ~420 tok/s; the full run uses 64.
 - v1 cancelled after 41 chunks (164 problems, kept); v2 full run w5658 does the remaining ~416.
+
+## P1 Pumpkin-della on upstream b4c08dd (2026-11-28 12:xx–13:0x ET; owner: lease format)
+- Worktree project/pumpkin-della-lease, branch della-lease @8cdb95d1 (local): della provider squashed onto b4c08dd,
+  plus assets (Docker provider's AssetCache, bound read-only). Separate install: project/Pumpkin-lease/{pumpkin.toml,
+  pumpkin-smoke.toml, images, state, assets}; runs in /home/wc9403/pumpkin-lease/runs. Built with the scratch rustup
+  (rust/cargo + rust/rustup, toolchain 1.99.1, musl) via `cargo xtask build`.
+- Upstream examples on della-vis2: hello 6/6, assets 3/3 (mounted ro), smoke 18/18 (CPU leases), and an 8-GPU variant
+  of smoke 24/24 (GPU lease = wq job w5659, 8 × H100, prio 31; waited 10.5 min for a pilot, then passed every check).
+- Owner: a GPU lease of this task is 8 H100 (a whole pilot block).
