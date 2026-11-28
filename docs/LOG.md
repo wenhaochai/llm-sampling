@@ -95,3 +95,18 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   Hugging Face anyway, and the agent's sandbox has no network.
 - 2026-11-28 ~15:xx ET: exp page live at https://wenhaochai.com/exps/llm-sampling.html (owner approved by popup via
   the controller; page commit 703999a, site main b9670a7). Later updates go to pre-release (renamed from pretrain-practice, owner 2026-11-28) from site/wt: fetch --prune, detach on origin/pre-release, push HEAD:pre-release.
+
+## Calibration result (w5642 + w5658, 2026-11-28 ~14:xx ET) and split v2 (owner)
+- Uncapped starter (1 sample/problem, temperature 1.0, 8 engines): 579/580 problems done (omni_math/3828 still
+  generating after 73 min on one GPU; cancelled to free 7 idle GPUs; counted at 262,144 tokens).
+- Accuracy without the 32k cap: final v1 (smallmath L4–6) 0.833 (vs 0.456 at 32k): L4 0.91, L5 0.95, L6 0.64;
+  dev v1 0.846; dev lite v1 0.656. Final mean generation 50.6k tokens, max 250k.
+- Updated belief: the "hard" sets were hard mostly because 32k was too short; without a cap Inkling 2 Mini solves most
+  of them. Only smallmath L6 (0.64) and arXivMath (0.62) keep real headroom.
+- Owner (popup): final = smallmath L6 only (100; starter 0.64; mean 85k tokens/sample); dev re-selected: drop problems
+  the uncapped sample got right AND M0 pass ≥ 0.5 → dev_v2 134 (starter 0.68), dev_lite_v2 32 (≤40k tokens each,
+  half wrong / half right; starter 0.50). src/make_split_v2.py.
+- Budgets (K=4, incl. 8 start-ups): lite 4,735,280; dev 26,813,660; final 36,043,360 (src/calib_summary.py).
+- Reference run: images all built after 5 builder fixes (fakeroot, bind targets, one runtime context, symbolic chmod,
+  the stage's own /tmp); the 19.5 GB asset fetch from HF dropped its connection, so the asset cache was seeded from the
+  local HF snapshot with every SHA-256 checked (src/seed_asset.py); relaunched (attempt 7).

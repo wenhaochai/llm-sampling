@@ -11,7 +11,7 @@ for f in glob.glob("results/calibrate/done/c*.jsonl"):
 for f in glob.glob("results/calibrate/done/p*.json"):
     r = json.load(open(f)); rows[r["id"]] = r
 out = {}
-for suite, path in (("lite", "data/dev_lite_v1.jsonl"), ("full", "data/dev_v1.jsonl"), ("final", "data/final_v1.jsonl")):
+for suite, path in (("lite", "data/dev_lite_v2.jsonl"), ("full", "data/dev_v2.jsonl"), ("final", "data/final_v2.jsonl")):
     probs = [json.loads(l) for l in open(path)]
     toks, correct, missing, gens = 0, 0, [], []
     for p in probs:
