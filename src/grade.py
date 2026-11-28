@@ -28,7 +28,7 @@ def _norm(a):
     a = re.sub(r"^\\text\{(.*)\}$", r"\1", a)
     a = re.sub(r"\^\{?\\circ\}?$", "", a)
     a = re.sub(r"\\%$|%$", "", a)
-    a = re.sub(r"\\(text|mathrm)\{[a-zA-Z ]*\}$", "", a)
+    a = re.sub(r"\\(text|mathrm)\{[a-zA-Z ]*\}(\^\{?\d\}?)?$", "", a)
     a = re.sub(r"^[a-zA-Z]\s*=", "", a)
     return a
 
@@ -40,8 +40,8 @@ def grade(completion, gold):
         return None, 0
     g = _norm(str(gold))
     p = _norm(pred)
-    if INT.match(g):
-        return pred, int(INT.match(p) is not None and int(p) == int(g))
+    if INT.match(g) and INT.match(p):
+        return pred, int(int(p) == int(g))
     if p == g:
         return pred, 1
     try:
