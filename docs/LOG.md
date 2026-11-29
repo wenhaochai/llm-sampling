@@ -172,3 +172,11 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   compile_or_warm_up_model and execute_dummy_batch with _judge_meter.pause (restore the counter after, in inference
   mode). C0d w5778 (judge's install, default executor, DP8+EP): meter 177,159 vs engine prompt-once + generated
   175,621 (+0.9%); start-up no longer counted (was 8 x 72,982).
+- Reference runs on Snowball (Pumpkin, vis2 relay, lease prio 31, owner-approved): run 19-22 image fixes (jinja2 hashes,
+  vLLM version string, the train judge's final-id check); asset seeded from the local snapshot (47 files, SHA-256
+  checked); run 23: EPERM on chdir into a copytree'd run tree in della's sandbox -> plain copy; missing beat-spec
+  metrics -> added; run 24: the meter file published paused warm-up counts (peak 407,739; judge_local w5799) -> hold the
+  last value during pauses; final call ran out of judge time -> walls 1,800/3,600 s, lease 7,200 s, judge 9,000 s.
+- Run 25 (20261129-011436-0e8fc7c5) passed end to end: train lite accuracy 0.25 (8/32) at 28,294 tokens, raw score 0;
+  final accuracy 0.270 at 120,950 tokens vs frontier 0.262, +0.8 points, score 0.76, beats_reference=1 (noise; the
+  threshold at 0 lets the starter beat the reference about half the time).

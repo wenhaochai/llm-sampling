@@ -100,9 +100,9 @@ block(cxC, R1 + 40, ['Final set', 'Final 集'], [['100 problems, smallmath L3', 
 
 // row 2: the dev set, the train judge, the final judge
 store(A + 8, R2 + 22, WA - 16, sh, ['Dev set', 'Dev 集'], [['Lite 32, full 692', 'lite 32 道，完整 692 道'], ['Visible to the agent', 'agent 可见']]);
-pool(B, R2, WB, R2H, ['8 GPUs · ref run: images', '8 卡 · 参考运行：建镜像'], 3, ['Train judge', '训练评测'],
+pool(B, R2, WB, R2H, ['8 GPUs · ref run ok', '8 卡 · 参考运行通过'], 3, ['Train judge', '训练评测'],
   [['Runs solve() once', '运行一次 solve()'], ['Meter counts', '计量器统计'], ['forward tokens', '前向 token'], ['Score = accuracy', '得分 = 准确率'], ['− frontier there', '− 同 token 下的前沿']]);
-pool(C, R2, WC, R2H, ['Run once', '只运行一次'], 6, ['Final judge', '最终评测'], [['Runs solve() on final set', '在 final 集上运行 solve()'], ['Score = accuracy', '得分 = 准确率'], ['− frontier there', '− 同 token 下的前沿']]);
+pool(C, R2, WC, R2H, ['8 GPUs · ref run: running', '8 卡 · 参考运行中'], 6, ['Final judge', '最终评测'], [['Runs solve() on final set', '在 final 集上运行 solve()'], ['Score = accuracy', '得分 = 准确率'], ['− frontier there', '− 同 token 下的前沿']]);
 
 // row 3: calibration, the counter
 pool(B, R3, WB, R3H, ['8 GPUs · done', '8 卡 · 完成'], 4, ['Frontier', '基线前沿'], [['16 samples per problem', '每题 16 个样本'], ['Majority vote, length cut', '多数投票 + 长度截断'], ['Best accuracy per token', '各 token 下的最好准确率']]);
