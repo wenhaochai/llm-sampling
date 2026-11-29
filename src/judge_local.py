@@ -14,6 +14,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--work", required=True)
 ap.add_argument("--suite", default="dev_lite")
 ap.add_argument("--wall", type=float, default=1500)
+ap.add_argument("--task-dir", default=str(TASK / "repo/task"), help="the submission's task/ (default: the starter)")
+ap.add_argument("--env", nargs="*", default=[], help="KEY=VALUE pairs for solve()'s environment")
 a = ap.parse_args()
 work = Path(a.work)
 shutil.rmtree(work, ignore_errors=True)
@@ -21,7 +23,8 @@ spec = importlib.util.spec_from_file_location("prep", TASK / "judge/runner/prepa
 prep = importlib.util.module_from_spec(spec); spec.loader.exec_module(prep)
 import vllm
 prep._copy_plain(Path(os.path.dirname(vllm.__file__)), work / "run" / "vllm")
-prep._copy_plain(TASK / "repo/task", work / "run" / "task")
+prep._copy_plain(Path(a.task_dir), work / "run" / "task")
+os.environ.update(dict(kv.split("=", 1) for kv in a.env))
 shutil.copytree(TASK / "judge/runner", work / "runner")
 shutil.copyfile(work / "runner/_judge_meter.py", work / "run/vllm/_judge_meter.py")
 loop = work / "run/vllm" / prep.LOOP; t = loop.read_text(); assert t.count(prep.ANCHOR) == 1
@@ -59,4 +62,24 @@ rows = [json.loads(l) for l in open(work / "meter_timeline.jsonl")]
 print("last meter per pid:", {k: v for k, v in rows[-1].items()} if rows else None)
 for r in rows[:: max(1, len(rows) // 25)]:
     print(r["t"], sum(v for k, v in r.items() if k != "t"), len(r) - 1)
+# offline score, as the judge computes it
+sys.path.insert(0, str(TASK / "judge"))
+from grade import grade
+gold = [json.loads(l) for l in open(TASK / "judge/data" / f"{a.suite}.jsonl")]
+last = {}
+for r in answers:
+    last[r["i"]] = r["text"]
+acc = sum(grade(last.get(i, ""), g["answer"])[1] for i, g in enumerate(gold)) / len(gold)
+key = {"dev_lite": "lite", "dev": "full", "final": "final"}[a.suite]
+pts = json.load(open(TASK / "judge/data/frontier.json"))[key]["points"]
+import math
+def F(T):
+    if T < pts[0][0]: return 0.0
+    for (t0, a0), (t1, a1) in zip(pts, pts[1:]):
+        if T <= t1: return a0 + (a1 - a0) * (math.log(T) - math.log(t0)) / (math.log(t1) - math.log(t0))
+    return pts[-1][1]
+T = json.loads((out / "run.json").read_text())["forward_tokens"]
+res = dict(suite=a.suite, accuracy=acc, forward_tokens=T, frontier=F(T), score=100 * (acc - F(T)), cap=pts[-1][0],
+           over_cap=T > pts[-1][0], env=a.env, task_dir=a.task_dir)
+print("SCORE", json.dumps(res)); (work / "score.json").write_text(json.dumps(res))
 print("solve.log tail:"); os.system(f"tail -c 3000 {out}/solve.log")
