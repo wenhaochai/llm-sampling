@@ -77,38 +77,48 @@ def pareto(pts):
     return out
 
 
+RUNS = {1.0: "frontier_snowball", 0.75: "frontier_snowball_T0.75", 0.5: "frontier_snowball_T0.5",
+        0.25: "frontier_snowball_T0.25"}   # temperature -> samples (owner 2026-11-28: the frontier spans temperatures)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--min-samples", type=int, default=16)
     ap.add_argument("--out", default=os.path.join(ROOT, "results/frontier/frontier.json"))
     ap.add_argument("--task-data", default="")
+    ap.add_argument("--temps", default="1.0,0.75,0.5,0.25")
     a = ap.parse_args()
-    run = "frontier_snowball"
-    suites = {"lite": (run, "data/dev_lite_v3.jsonl"), "full": (run, "data/dev_v3.jsonl"),
-              "final": (run, "data/final_v3.jsonl")}
-    cache, res = {}, {}
-    for name, (run, path) in suites.items():
-        if run not in cache:
-            cache[run] = load(run)
-        by, startup = cache[run]
+    temps = [float(t) for t in a.temps.split(",")]
+    suites = {"lite": "data/dev_lite_v3.jsonl", "full": "data/dev_v3.jsonl", "final": "data/final_v3.jsonl"}
+    cache = {t: load(RUNS[t]) for t in temps}
+    res = {}
+    for name, path in suites.items():
         ids = [json.loads(l)["id"] for l in open(os.path.join(ROOT, path))]
-        short = [i for i in ids if len(by.get(i, [])) < a.min_samples]
-        if short:
-            print(f"{name}: {len(short)} of {len(ids)} problems have fewer than {a.min_samples} samples; skipped")
+        pts, ok = [], True
+        for t in temps:
+            by, startup = cache[t]
+            short = [i for i in ids if len(by.get(i, [])) < a.min_samples]
+            if short:
+                print(f"{name} T={t}: {len(short)} of {len(ids)} problems have fewer than {a.min_samples} samples; skipped")
+                ok = False
+                break
+            n = min(len(by[i]) for i in ids)
+            for p in suite_points({i: by[i][:n] for i in ids}, ids, startup):
+                pts.append(dict(p, T=t))
+        if not ok:
             continue
-        n = min(len(by[i]) for i in ids)
-        by_n = {i: by[i][:n] for i in ids}
-        pts = suite_points(by_n, ids, startup)
         front = pareto(pts)
-        res[name] = {"samples_per_problem": n, "startup_tokens": startup, "all": pts, "frontier": front,
+        res[name] = {"temperatures": temps, "startup_tokens": STARTUP, "all": pts, "frontier": front,
                      "points": [[round(p["tokens"]), round(p["accuracy"], 4)] for p in front]}
-        k1 = next(p for p in pts if p["k"] == 1 and p["L"] == LS[-1])
-        print(f"{name}: {len(front)} frontier points; starter (k=1, no cut) {k1['accuracy']:.3f} at {k1['tokens']:,.0f}; "
-              f"top {front[-1]['accuracy']:.3f} at {front[-1]['tokens']:,.0f} (k={front[-1]['k']}, L={front[-1]['L']})")
+        k1 = next(p for p in pts if p["k"] == 1 and p["L"] == LS[-1] and p["T"] == 1.0) if 1.0 in temps else None
+        f = front[-1]
+        print(f"{name}: {len(front)} frontier points" + (f"; starter (T=1, k=1, no cut) {k1['accuracy']:.3f} at {k1['tokens']:,.0f}" if k1 else "")
+              + f"; top {f['accuracy']:.3f} at {f['tokens']:,.0f} (T={f['T']}, k={f['k']}, L={f['L']}); "
+              + "temperatures on the frontier: " + ", ".join(f"{t}: {sum(p['T'] == t for p in front)}" for t in temps))
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     json.dump(res, open(a.out, "w"), indent=1)
     if a.task_data and set(res) == set(suites):
-        json.dump({"provisional": False, "source": "llm-sampling src/frontier_fit.py", **{
+        json.dump({"provisional": False, "source": "llm-sampling src/frontier_fit.py", "temperatures": temps, **{
             k: {"points": v["points"]} for k, v in res.items()}}, open(os.path.join(a.task_data, "frontier.json"), "w"), indent=1)
         print("wrote", os.path.join(a.task_data, "frontier.json"))
 
