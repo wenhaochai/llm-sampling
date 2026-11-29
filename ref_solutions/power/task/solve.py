@@ -51,6 +51,7 @@ def _rank(rank, port, problems, model_path, results, flags, barrier):
     mine = [i for i in range(len(problems)) if i % RANKS == rank]
     prompt = {i: tok.encode(PROMPT.format(problems[i])) for i in mine}
     st = {i: {"gen": [], "logz": [], "ended": False, "block": 0, "step": 0, "idx": None, "done": False} for i in mine}
+    stats = []   # per MCMC proposal: (problem, block, step, idx, answer length, proposal length, log r, accepted)
     placeholder = tok.encode("1")   # a rank with nothing to do still runs a 1-token request in the round
 
     def next_item(i):
@@ -75,7 +76,9 @@ def _rank(rank, port, problems, model_path, results, flags, barrier):
         else:                   # an MCMC proposal for the suffix from idx
             idx = s_["idx"]
             log_r = sum(z) - sum(s_["logz"][idx:idx + len(t)])
-            if rng.random() < math.exp(min(0.0, log_r)):
+            acc = rng.random() < math.exp(min(0.0, log_r))
+            stats.append((i, s_["block"], s_["step"], idx, len(s_["gen"]), len(t), log_r, acc))
+            if acc:
                 s_["gen"] = s_["gen"][:idx] + t; s_["logz"] = s_["logz"][:idx] + z; s_["ended"] = e
 
     # Rounds in lockstep: every rank calls generate() once per round (a placeholder when it has no live problem), and all
@@ -106,6 +109,10 @@ def _rank(rank, port, problems, model_path, results, flags, barrier):
                 absorb(i, o.outputs[0])
         else:
             llm.generate([TokensPrompt(prompt_token_ids=placeholder)], SamplingParams(max_tokens=1), use_tqdm=False)
+    if os.environ.get("POWER_LOG"):   # diagnostics for the reference runs; not used by the judge
+        import json
+        with open(f"{os.environ['POWER_LOG']}.rank{rank}.json", "w") as f:
+            json.dump(stats, f)
     results.put(None)
 
 
