@@ -200,3 +200,9 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   0.372, +9.7; final 0.41 at 140k vs 0.268, +14.2). Power sampling 3 steps on final 0.34 at 1.17M tokens (frontier 0.520,
   -18.0); MH acceptance 0.45 over 1,998 proposals, median log r -2.64. The MCMC adds nothing over its proposal drawn once.
   Owner (popup): the frontier spans temperatures; x16 samples at T = 0.25 (w5851), 0.5 (w5852), 0.75 (w5853).
+
+## 2026-11-29 adaptive self-consistency, offline (src/adaptive_sim.py, no GPU)
+Draw samples one at a time (or in batches of 2, 4) at temperature T, cut at L, stop once the leading answer has m votes
+and a clear lead, at most K samples. Simulated from the x16 banks against the temperature frontier on final (100).
+Best: T = 0.5, L = 2048, one at a time, m = 2, K = 8: 0.618 at 592k tokens, +4.4 points above the frontier. All 432
+policies stay under +5. The beat bar is +10, so plain early stopping does not pass it; the bar needs a stronger method.
