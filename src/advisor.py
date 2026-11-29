@@ -1,12 +1,13 @@
 """Neon advisor for an llm_sampling agent run (owner 2026-11-28: Carbon agent; Neon analyzes each new train result, not
 on a timer; the advice is written where the agent reads it).
 
-Each time a new train result appears in the run's record (checked every --poll seconds): read the Pumpkin run's train results (record log.jsonl), the tail of the agent's newest
+Each time a new train result appears in the run's record, and every --interval seconds in between (owner 2026-11-29:
+「改成每半小时check」, since train calls wait hours in the queue), if the agent has done anything since: read the Pumpkin run's train results (record log.jsonl), the tail of the agent's newest
 transcript and its current task/solve.py (from its sandbox's writable layer on the host), ask Neon (google/gemini-4-neon
 through the Kaggle shim on della-vis2, 127.0.0.1:8846, Messages API; Kaggle key use approved by the owner for this run)
 for an analysis, and write the reply to the agent sandbox's /pumpkin/advice/ADVICE.md (the host directory Pumpkin binds
 at /pumpkin), with a copy under results/advisor/<run>/. Read-only on everything else of the run.
-    python3 src/advisor.py --run <run id> [--poll 30]
+    python3 src/advisor.py --run <run id> [--poll 30] [--interval 1800]
 """
 import argparse, glob, json, os, time, urllib.request
 from pathlib import Path
@@ -80,16 +81,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--poll", type=float, default=30)
+    ap.add_argument("--interval", type=float, default=1800)
     a = ap.parse_args()
     out = OUT / a.run
     out.mkdir(parents=True, exist_ok=True)
-    seen = 0
+    seen, last_t, last_size = 0, time.time(), 0
     while (RUNS / a.run / "driver.pid").exists() and not (RUNS / a.run / "outcome.json").exists():
         time.sleep(a.poll)
         n = len(train_results(a.run))
-        if n <= seen:
+        size = (RUNS / a.run / "log.jsonl").stat().st_size
+        due = time.time() - last_t >= a.interval and size > last_size
+        if n <= seen and not due:
             continue
-        seen = n
+        why = f"after train result {n}" if n > seen else f"half-hourly check, {n} train results so far"
+        seen, last_t, last_size = max(seen, n), time.time(), size
         ctx = context(a.run)
         prompt = (TASK + "\n\nYou advise this agent. Read its progress below and write, in under 400 words: what it is "
                   "doing, what the train results say, what is likely to raise the score next (concrete, with reasons), "
@@ -98,14 +103,14 @@ def main():
             advice = ask(prompt)
         except Exception as e:   # noqa: BLE001 - keep advising on the next tick
             print(time.strftime("%H:%M"), "neon failed:", e, flush=True)
-            seen -= 1   # try this result again on the next poll
+            seen -= 1; last_t -= a.interval   # try again on the next poll
             continue
         if not advice.strip():
             print(time.strftime("%H:%M"), "neon returned no text; retrying on the next poll", flush=True)
-            seen -= 1
+            seen -= 1; last_t -= a.interval
             continue
         stamp = time.strftime("%Y-%m-%d %H:%M %Z")
-        text = f"# Advice from an outside reviewer ({stamp}, after train result {n})\n\nThis file is rewritten after each train result.\n\n{advice}\n"
+        text = f"# Advice from an outside reviewer ({stamp}, {why})\n\nThis file is rewritten after each train result and every half hour.\n\n{advice}\n"
         (out / time.strftime("%H%M.md")).write_text(text)
         for d in agent_dirs(a.run):
             adv = d / "pumpkin" / "advice"
