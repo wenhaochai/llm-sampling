@@ -206,3 +206,11 @@ Draw samples one at a time (or in batches of 2, 4) at temperature T, cut at L, s
 and a clear lead, at most K samples. Simulated from the x16 banks against the temperature frontier on final (100).
 Best: T = 0.5, L = 2048, one at a time, m = 2, K = 8: 0.618 at 592k tokens, +4.4 points above the frontier. All 432
 policies stay under +5. The beat bar is +10, so plain early stopping does not pass it; the bar needs a stronger method.
+
+## 2026-11-29 one rollout per problem (owner)
+Owner: 「我只希望你是单次rollout的采样」; 「这个majority vote的Frontier只是一个参考线，不是你应该效仿」. Popups: one chain per
+problem, which may be resampled in part (MCMC, look-ahead), no parallel chains, no choosing or voting among answers; the
+score stays 100 x (accuracy - majority-vote frontier) with the same cap. Agent run 2 (20261129-140809-9b7ff2f9) was
+cancelled before its first train call got a GPU (w6120 queued, 0 GPU-s). Task fcs2 commit: single-rollout rule in the
+statement, starter, judge notes and advisor context. The adaptive-voting simulation above is now only a bound on what
+voting could do, not an allowed method.

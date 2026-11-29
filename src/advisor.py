@@ -20,10 +20,10 @@ TASK = """The agent works on a FrontierCS task: write a sampling algorithm (task
 Python files) for Snowball-67B-A2B base, a pretrained MoE model, on math problems. The agent has no GPU of its own: it
 prepares on CPU and runs code only through train calls, each of which takes 8 H100s for the run and releases them. The
 judge runs solve() once, meters every forward token (engine start-up excluded), and scores 100 x (accuracy - the baseline
-frontier's accuracy at the same forward tokens). The frontier is majority voting over k = 1..16 samples at temperature
+frontier's accuracy at the same forward tokens). Rule: one rollout per problem - one chain per problem, which the algorithm may resample in part (MCMC steps over suffixes, look-ahead) but no parallel chains for one problem and no choosing, merging or voting among several answers; flag any breach plainly. The frontier is the reference line, majority voting over k = 1..16 samples at temperature
 0.25, 0.5, 0.75 or 1.0, each cut at some length. Facts the task's authors measured: on dev lite (32 problems) one sample
 at T = 1 scores 0.366 at 31k tokens and the frontier tops out at 0.665 (380k tokens, the cap); on dev (692) the frontier
-reaches 0.739. One sample at T = 0.25 scores 0.469 on dev lite, which is now on the frontier, not above it. The paper's
+reaches 0.739. One sample at T = 0.25 scores 0.469 on dev lite, which is now on the frontier, not above it. Adaptive majority voting would reach only about +4 points even if it were allowed, which it is not. The paper's
 power sampling (MCMC, alpha 4) scored 0.31-0.41 at 219k-741k tokens on dev lite, far below the frontier. A train call runs
 dev lite (32) or dev (692) and returns accuracy, forward tokens, the frontier's accuracy there, the score and the end of
 the run's output."""
