@@ -55,7 +55,7 @@ def context(run):
         upper = d / "overlay"
         tr = newest(list(upper.rglob("*.jsonl")))
         if tr:
-            tail = tr.read_bytes()[-60000:].decode("utf-8", "replace")
+            tail = tr.read_bytes()[-40000:].decode("utf-8", "replace")
             parts.append(f"## Tail of the agent's transcript ({tr.name})\n{tail}")
         sv = newest([p for p in upper.rglob("solve.py") if "task" in p.parts])
         if sv:
@@ -64,7 +64,7 @@ def context(run):
 
 
 def ask(prompt):
-    body = {"model": "gemini-4-neon", "max_tokens": 4000, "messages": [{"role": "user", "content": prompt}]}
+    body = {"model": "gemini-4-neon", "max_tokens": 16000, "messages": [{"role": "user", "content": prompt}]}
     req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST",
                                  headers={"content-type": "application/json", "x-api-key": TOKEN,
                                           "anthropic-version": "2023-06-01"})
@@ -95,6 +95,11 @@ def main():
             advice = ask(prompt)
         except Exception as e:   # noqa: BLE001 - keep advising on the next tick
             print(time.strftime("%H:%M"), "neon failed:", e, flush=True)
+            seen -= 1   # try this result again on the next poll
+            continue
+        if not advice.strip():
+            print(time.strftime("%H:%M"), "neon returned no text; retrying on the next poll", flush=True)
+            seen -= 1
             continue
         stamp = time.strftime("%Y-%m-%d %H:%M %Z")
         text = f"# Advice from an outside reviewer ({stamp}, after train result {n})\n\nThis file is rewritten after each train result.\n\n{advice}\n"
