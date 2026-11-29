@@ -192,3 +192,11 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   output tokens. First train call: unchanged starter 0.25 at 27,216 tokens. The agent's own lease (w5840) idles between
   bursts; owner (popup): keep this run; next run: agent lease 1 h per instance, README asks the agent to release it
   when not running GPU work.
+- Owner 2026-11-28 23:5x (via the controller): 「agent 申请到 GPU 后会一直占着……这不行 你先全部停掉让给nanotb吧。我们的逻辑应该是想完再交job啊
+  跑完就释放」. The controller cancelled lease w5840; I cancelled agent run 1 and its advisor. Redesign (fcs2 792ed93cb):
+  no agent lease; GPUs only through train calls (one lease per call, released at its end); train calls return the
+  run's log tail. No new agent run until the owner says so.
+- Diagnostics (w5829, w5830): one sample at T = 0.25 beats the T = 1.0 majority-vote frontier (dev lite 0.469 at 34k vs
+  0.372, +9.7; final 0.41 at 140k vs 0.268, +14.2). Power sampling 3 steps on final 0.34 at 1.17M tokens (frontier 0.520,
+  -18.0); MH acceptance 0.45 over 1,998 proposals, median log r -2.64. The MCMC adds nothing over its proposal drawn once.
+  Owner (popup): the frontier spans temperatures; x16 samples at T = 0.25 (w5851), 0.5 (w5852), 0.75 (w5853).
