@@ -6,7 +6,8 @@ samples that finished within L (plurality of graded predictions; a tie counts th
 correct); no finished sample scores 0. Every member is runnable with plain vLLM.
 For each (k, L) and problem, the expected accuracy is averaged over random k-subsets of the 16 samples (Monte Carlo,
 fixed seed), and the expected forward tokens are prompt (once: the k samples share the prompt through the prefix cache)
-+ k x mean over the 16 of min(generated, L). A suite's point adds 8 engine start-ups (measured by the counter).
++ k x mean over the 16 of min(generated, L). Engine start-up is not counted (the judge's meter pauses it; owner
+2026-11-28), so n_engines = 0.
 The frontier is the Pareto set of these points (more accuracy for more tokens), sorted by tokens.
 
     python3 src/frontier_fit.py [--min-samples 16] [--out results/frontier/frontier.json] [--task-data <judge/data dir>]
@@ -53,7 +54,7 @@ def problem_point(samples, k, L, rng):
     return acc / DRAWS, tokens
 
 
-def suite_points(by, ids, startup, n_engines=8):
+def suite_points(by, ids, startup, n_engines=0):
     rng = random.Random(0)
     pts = []
     for k in KS:
