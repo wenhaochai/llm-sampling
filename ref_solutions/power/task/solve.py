@@ -10,9 +10,10 @@ ratio is exp(sum log Z(new) - sum log Z(old)). log Z_t is computed from the TOPK
 each sampled token (default logprobs_mode raw_logprobs, i.e. before temperature): at ALPHA = 4, p^4 is concentrated on
 the top tokens, so the top 20 give log Z_t to within a negligible error.
 
-Each data-parallel rank keeps all its problems in flight at once: a problem's next request (a block extension or an MCMC
-proposal) goes out as soon as its previous one finishes. A problem is reported once its answer ends (end of text or the
-next "Problem:") and that block's MCMC steps are done, or after the last block.
+The data-parallel ranks run in lockstep rounds: in each round every live problem issues one request (a block extension or
+an MCMC proposal), each rank calls generate() once for all of them, and a rank with none runs a 1-token placeholder; all
+ranks stop together once none has work. A problem is reported once its answer ends (end of text or the next "Problem:")
+and that block's MCMC steps are done, or after the last block.
 Snowball runs as one engine over 8 GPUs (data parallelism 8 with expert parallelism), as in the starter.
 """
 import math
@@ -38,7 +39,7 @@ def _log_z(step_logprobs):
     return m + math.log(sum(math.exp(x - m) for x in xs))
 
 
-def _rank(rank, port, problems, model_path, results, all_done):
+def _rank(rank, port, problems, model_path, results, flags, barrier):
     os.environ.update(VLLM_DP_RANK=str(rank), VLLM_DP_RANK_LOCAL=str(rank), VLLM_DP_SIZE=str(RANKS),
                       VLLM_DP_MASTER_IP="127.0.0.1", VLLM_DP_MASTER_PORT=str(port))
     from vllm import LLM, SamplingParams
@@ -49,54 +50,63 @@ def _rank(rank, port, problems, model_path, results, all_done):
     rng = random.Random(rank)
     mine = [i for i in range(len(problems)) if i % RANKS == rank]
     prompt = {i: tok.encode(PROMPT.format(problems[i])) for i in mine}
-    # Each problem is a small state machine, and its next request goes out as soon as the previous one finishes, so
-    # the rank's engine runs one continuous stream of requests, as the starter's does. (A version with one generate()
-    # per block and per MCMC step for all problems at once stalled in the data-parallel lockstep, wq w5814.)
-    st = {i: {"gen": [], "logz": [], "ended": False, "block": 0, "step": 0, "idx": None} for i in mine}
-    flight = {}
+    st = {i: {"gen": [], "logz": [], "ended": False, "block": 0, "step": 0, "idx": None, "done": False} for i in mine}
+    placeholder = tok.encode("1")   # a rank with nothing to do still runs a 1-token request in the round
 
-    def submit(i, prefix, max_tokens, idx):
-        st[i]["idx"] = idx
-        params = SamplingParams(n=1, temperature=1.0 / ALPHA, max_tokens=max_tokens, logprobs=TOPK, stop=STOP)
-        rid = llm.enqueue([TokensPrompt(prompt_token_ids=prompt[i] + prefix)], params, use_tqdm=False)[0]
-        flight[rid.split("-")[0]] = i
-
-    def next_request(i):
-        """Issue problem i's next request, or report it when its answer is final."""
+    def next_item(i):
+        """Problem i's next request (prefix, max new tokens), recording what it is; None once the answer is final."""
         s_ = st[i]
         if s_["step"] < MCMC_STEPS and s_["gen"] and s_["block"] > 0:
             idx = rng.randrange(len(s_["gen"]))
-            s_["step"] += 1
-            submit(i, s_["gen"][:idx], len(s_["gen"]) - idx, idx)
-        elif not s_["ended"] and s_["block"] < BLOCKS:
-            s_["block"] += 1
-            s_["step"] = 0
-            submit(i, s_["gen"], JUMP, None)
-        else:
-            results.put((i, tok.decode(s_["gen"], skip_special_tokens=True)))
+            s_["step"] += 1; s_["idx"] = idx
+            return s_["gen"][:idx], len(s_["gen"]) - idx
+        if not s_["ended"] and s_["block"] < BLOCKS:
+            s_["block"] += 1; s_["step"] = 0; s_["idx"] = None
+            return s_["gen"], JUMP
+        return None
 
-    for i in mine:
-        next_request(i)
-    while flight:
-        for out in llm.llm_engine.step():
-            if not out.finished:
-                continue
-            i = flight.pop(out.request_id.split("-")[0])
-            s_, c = st[i], out.outputs[0]
-            t, z, e = list(c.token_ids), [_log_z(x) for x in c.logprobs], c.finish_reason == "stop"
-            if s_["idx"] is None:   # a block extension
-                s_["gen"] += t; s_["logz"] += z; s_["ended"] = e
-                if e:
-                    s_["step"] = 0   # still run this block's MCMC steps, then report
-                    s_["block"] = BLOCKS
-            else:                   # an MCMC proposal for the suffix from idx
-                idx = s_["idx"]
-                log_r = sum(z) - sum(s_["logz"][idx:idx + len(t)])
-                if rng.random() < math.exp(min(0.0, log_r)):
-                    s_["gen"] = s_["gen"][:idx] + t; s_["logz"] = s_["logz"][:idx] + z; s_["ended"] = e
-            next_request(i)
+    def absorb(i, c):
+        s_ = st[i]
+        t, z, e = list(c.token_ids), [_log_z(x) for x in c.logprobs], c.finish_reason == "stop"
+        if s_["idx"] is None:   # a block extension
+            s_["gen"] += t; s_["logz"] += z; s_["ended"] = e
+            if e:
+                s_["block"] = BLOCKS   # run this block's MCMC steps, then report
+        else:                   # an MCMC proposal for the suffix from idx
+            idx = s_["idx"]
+            log_r = sum(z) - sum(s_["logz"][idx:idx + len(t)])
+            if rng.random() < math.exp(min(0.0, log_r)):
+                s_["gen"] = s_["gen"][:idx] + t; s_["logz"] = s_["logz"][:idx] + z; s_["ended"] = e
+
+    # Rounds in lockstep: every rank calls generate() once per round (a placeholder when it has no live problem), and all
+    # ranks stop together once no rank has work, decided after a barrier. Ranks that issued requests at their own pace, or
+    # skipped generate() when idle, stalled in the data-parallel lockstep (wq w5814, w5818).
+    while True:
+        items = []
+        for i in mine:
+            if not st[i]["done"]:
+                nxt = next_item(i)
+                if nxt is None:
+                    st[i]["done"] = True
+                    results.put((i, tok.decode(st[i]["gen"], skip_special_tokens=True)))
+                else:
+                    items.append((i,) + nxt)
+        flags[rank] = 1 if items else 0
+        barrier.wait()
+        stop = not any(flags[:])
+        barrier.wait()
+        if stop:
+            break
+        if items:
+            params = [SamplingParams(n=1, temperature=1.0 / ALPHA, max_tokens=m, logprobs=TOPK, stop=STOP)
+                      for _, _, m in items]
+            outs = llm.generate([TokensPrompt(prompt_token_ids=prompt[i] + pre) for i, pre, _ in items], params,
+                                use_tqdm=False)
+            for (i, _, _), o in zip(items, outs):
+                absorb(i, o.outputs[0])
+        else:
+            llm.generate([TokensPrompt(prompt_token_ids=placeholder)], SamplingParams(max_tokens=1), use_tqdm=False)
     results.put(None)
-    all_done.wait()   # keep this rank's engine in the lockstep until every rank has finished
 
 
 def solve(problems, report, model_path):
@@ -105,8 +115,8 @@ def solve(problems, report, model_path):
     port = s.getsockname()[1]
     s.close()
     ctx = mp.get_context("spawn")
-    results, all_done = ctx.Queue(), ctx.Event()
-    procs = [ctx.Process(target=_rank, args=(r, port, problems, model_path, results, all_done)) for r in range(RANKS)]
+    results, flags, barrier = ctx.Queue(), ctx.Array("i", RANKS), ctx.Barrier(RANKS)
+    procs = [ctx.Process(target=_rank, args=(r, port, problems, model_path, results, flags, barrier)) for r in range(RANKS)]
     for p in procs:
         p.start()
     done = 0
@@ -116,6 +126,5 @@ def solve(problems, report, model_path):
             done += 1
         else:
             report(*item)
-    all_done.set()
     for p in procs:
         p.join()
