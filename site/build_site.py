@@ -1,4 +1,4 @@
-"""Data files of the experiment page exps/llm-sampling.html ("Pushing the Accuracy-Compute Frontier of Inkling 2 Mini"):
+"""Data files of the experiment page exps/llm-sampling.html ("Pushing the Accuracy-Compute Frontier of a Base Model"):
 assets/data/lls-figs.js (figures, the epoch format of assets/article-charts.js) and assets/data/lls-record.js (the
 experiment record). Regenerate rather than hand-edit.
 
@@ -37,7 +37,7 @@ REPO = "https://github.com/wenhaochai/llm-sampling"
 NAMES = {"aime_old": "AIME 2000–2024", "aime_2025": "AIME 2025", "aime_2026": "AIME 2026", "brumo_2025": "BRUMO 2025",
          "smt_2025": "SMT 2025", "cmimc_2025": "CMIMC 2025", "hmmt_feb_2025": "HMMT Feb 2025", "hmmt_nov_2025": "HMMT Nov 2025",
          "hmmt_feb_2026": "HMMT Feb 2026", "beyond_aime": "BeyondAIME", "omni_math": "Omni-MATH",
-         "apex_2025": "Apex 2025", "apex-shortlist": "Apex shortlist"}
+         "apex_2025": "Apex 2025", "apex-shortlist": "Apex shortlist", "math500": "MATH500"}
 
 
 def set_name(key):
@@ -56,11 +56,11 @@ def jl(p):
 
 # ------------------------------------------------------------------------------------------------------------ fig 1
 def fig_m0():
-    rows = jl(os.path.join(ROOT, "results/m0_problems.jsonl"))
+    rows = jl(os.path.join(ROOT, "results/m0c_problems.jsonl"))   # M0c: Snowball base, wq w5757 (src/m0c_problems.py)
     g = collections.defaultdict(list)
     for r in rows:
         g[f"smallmath L{r['level']}" if r["pool"] == "smallmath" else r["pool"]].append(r)
-    final = {"smallmath L4", "smallmath L5", "smallmath L6"}
+    final = {"smallmath L3"}
     items = sorted(((sum(r["pass_rate"] for r in v) / len(v), sum(r["cut"] for r in v) / len(v), k, len(v)) for k, v in g.items()),
                    key=lambda t: (-t[0], t[2]))
     n = len(items)
@@ -85,15 +85,15 @@ def fig_m0():
     p1 = panel(0, [-0.78, 1.0], ticks, True)
     p2 = panel(1, [0, 1.0], [[0, "0"], [0.5, "0.5"], [1.0, "1"]], False)
     fig = {"title": E("Starter pass rate per set", "各题集上 starter 的通过率"),
-           "quantity": [E("Pass rate", "通过率"), E("Samples cut at 32k tokens", "在 32k token 处截断的样本占比")],
+           "quantity": [E("Pass rate", "通过率"), E("Samples cut at 4,096 tokens", "在 4,096 token 处截断的样本占比")],
            "cols": 2, "widths": [1.78, 1], "height": 16 * n,
            "legend": [[E("Dev pool", "dev 来源"), DEV, "box"], [E("Final set", "final 集"), FINAL, "box"]],
            "panels": [p1, p2]}
     # numbers for the page's Details folds
-    fin = [r for r in rows if r["pool"] == "smallmath" and r["level"] >= 4]
+    fin = [r for r in rows if r["pool"] == "smallmath" and str(r["level"]) == "3"]
     ids = lambda f: {json.loads(l)["id"] for l in open(os.path.join(ROOT, "data", f))}
     by = {r["id"]: r for r in rows}
-    dev, lite = ids("dev_v1.jsonl"), ids("dev_lite_v1.jsonl")
+    dev, lite = ids("dev_v3.jsonl"), ids("dev_lite_v3.jsonl")
     mean = lambda xs, k: sum(r[k] for r in xs) / len(xs)
     stats = {"problems": len(rows), "samples": sum(r["n"] for r in rows), "pass": round(mean(rows, "pass_rate"), 3),
              "cut": round(mean(rows, "cut"), 3),
@@ -134,14 +134,36 @@ def fig_counter():
 
 
 # ------------------------------------------------------------------------------------------------------------ fig 3
-def fig_budget():
-    """Placeholder while calibration runs (owner-approved 2026-11-28): axes, legend and the status word."""
-    p = {"xlim": [0, 1], "ylim": [0, 280000], "xticks": [[0, "0%"], [0.5, "50%"], [1, "100%"]],
-         "yticks": [[0, "0"], [100000, "100k"], [200000, "200k"]], "marks": [], "empty": E("Running", "运行中")}
-    return {"title": E("Starter forward tokens per problem", "starter 每题的前向 token"),
-            "quantity": E("Forward tokens", "前向 token"),
-            "xlabel": E("Problems ranked by forward tokens", "按前向 token 排序的题目"), "cols": 1, "height": 200,
-            "legend": [[E("Dev lite", "dev lite"), BLUE, "line"], [E("Dev", "dev"), DEV, "line"], [E("Final", "final"), FINAL, "line"]], "panels": [p]}
+def fig_frontier():
+    """The baseline frontier per suite (results/frontier/frontier.json, src/frontier_fit.py over wq w5763): majority voting
+    over k of 16 samples cut at L tokens; the running maximum of accuracy over forward tokens (start-up not counted), as a
+    step; the starter (k = 1, no cut) as a dot."""
+    res = json.load(open(os.path.join(ROOT, "results/frontier/frontier.json")))
+    panels, stats = [], {}
+    for key, label in (("lite", E("Dev lite", "dev lite")), ("full", E("Dev", "dev")), ("final", E("Final", "final"))):
+        pts = sorted((p["tokens"], p["accuracy"]) for p in res[key]["all"])
+        step, best = [], -1
+        for t, acc in pts:
+            if acc > best:
+                if step:
+                    step.append([t, step[-1][1]])
+                step.append([t, acc]); best = acc
+        hi = pts[-1][0] * 1.3
+        step.append([hi, best])
+        top = max(q["L"] for q in res[key]["all"])
+        s0 = next(p for p in res[key]["all"] if p["k"] == 1 and p["L"] == top)
+        lo = min(t for t, _ in pts) / 1.3
+        ticks = [[v, n] for v, n in ((1e4, "10k"), (1e5, "100k"), (1e6, "1M"), (1e7, "10M")) if lo <= v <= hi]
+        panels.append({"xlim": [lo, hi], "xlog": True, "ylim": [0, 0.8], "label": label, "xticks": ticks,
+                       "yticks": [[v, f"{v:.1f}"] for v in (0, 0.2, 0.4, 0.6, 0.8)],
+                       "marks": [{"type": "line", "color": BLUE, "width": 2, "pts": step},
+                                 {"type": "dots", "color": FINAL, "r": 4, "pts": [[s0["tokens"], s0["accuracy"]]]}]})
+        f = res[key]["frontier"][-1]
+        stats[key] = {"starter": [round(s0["tokens"]), round(s0["accuracy"], 3)], "top": [round(f["tokens"]), round(f["accuracy"], 3), f["k"], f["L"]]}
+    fig = {"title": E("Majority-vote frontier", "多数投票前沿"), "quantity": E("Accuracy", "准确率"),
+           "xlabel": E("Forward tokens", "前向 token"), "cols": 3, "height": 190,
+           "legend": [[E("Frontier", "前沿"), BLUE, "line"], [E("Starter", "starter"), FINAL, "dot"]], "panels": panels}
+    return fig, stats
 
 
 # ------------------------------------------------------------------------------------------------------------ record
@@ -150,10 +172,15 @@ def iso(ts):
 
 
 MAIN = {  # wq id: (setup, figure or question)
-    5518: (E("Starter, 8 samples per problem", "starter，每题 8 个样本"), {"figs": [[None, "fig-m0"]]}),
-    5522: (E("Forward-token counter, graphs and eager", "前向 token 计数器，graph 与 eager"), {"figs": [[None, "fig-counter"]]}),
-    5642: (E("Starter budget, problems in chunks of four", "starter 预算，每 4 题一组"), {"figs": [[None, "fig-budget"]]}),
-    5658: (E("Starter budget, continuous refill", "starter 预算，连续补位"), {"figs": [[None, "fig-budget"]]}),
+    5518: (E("Inkling 2 Mini, 8 samples per problem", "Inkling 2 Mini，每题 8 个样本"), {"figs": []}),
+    5522: (E("Forward-token counter on Inkling 2 Mini", "Inkling 2 Mini 上的前向 token 计数器"), {"figs": [[None, "fig-counter"]]}),
+    5642: (E("Inkling starter tokens, chunks of four", "Inkling starter token，每 4 题一组"), {"figs": []}),
+    5658: (E("Inkling starter tokens, continuous refill", "Inkling starter token，连续补位"), {"figs": []}),
+    5723: (E("Qwen3.5-4B-Base, 8 samples per problem", "Qwen3.5-4B-Base，每题 8 个样本"), {"figs": []}),
+    5749: (E("Snowball base, three prompt formats", "Snowball base，三种提示格式"), {"figs": []}),
+    5757: (E("Snowball base, 8 samples per problem", "Snowball base，每题 8 个样本"), {"figs": [[None, "fig-m0"]]}),
+    5763: (E("Snowball base, 16 samples per problem", "Snowball base，每题 16 个样本"), {"figs": [[None, "fig-frontier"]]}),
+    5778: (E("Judge meter on Snowball, start-up paused", "Snowball 上的 judge 计数器，暂停启动计数"), {"figs": [[None, "fig-counter"]]}),
 }
 
 
@@ -173,7 +200,7 @@ PROJECTS = ("llm-sampling", "Pumpkin-lease")   # Pumpkin-lease: the 8-H100 lease
 def jobs():
     out = []
     for d in os.listdir(WQJ):
-        if not d.isdigit():
+        if not d.isdigit() or int(d) < 5500:   # the project's jobs start at w5514; skip reading thousands of older records
             continue
         try:
             s, t = json.load(open(os.path.join(WQJ, d, "spec.json"))), json.load(open(os.path.join(WQJ, d, "state.json")))
@@ -215,7 +242,8 @@ def main():
     a = ap.parse_args()
     m0, m0s = fig_m0()
     ctr, cs = fig_counter()
-    F = {"fig-m0": m0, "fig-counter": ctr, "fig-budget": fig_budget()}
+    fr, frs = fig_frontier()
+    F = {"fig-m0": m0, "fig-counter": ctr, "fig-frontier": fr}
     R = record()
     head = "/* Generated by llm-sampling site/build_site.py; regenerate rather than hand-edit. */\n"
     d = os.path.join(a.site, "assets/data")
@@ -223,6 +251,7 @@ def main():
     open(os.path.join(d, "lls-record.js"), "w").write(head + "window.LLS_RECORD = " + json.dumps(R, ensure_ascii=False, separators=(",", ":")) + ";\n")
     print("fig-m0:", json.dumps({k: v for k, v in m0s.items() if k != "sets"}))
     print("fig-counter:", json.dumps(cs))
+    print("fig-frontier:", json.dumps(frs))
     print("record:", [(r["job"], r["hours"], r["state"], r["code"].rsplit("/", 1)[-1][:9]) for r in R["rows"]], R["cost"])
 
 
