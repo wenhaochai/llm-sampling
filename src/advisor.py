@@ -29,7 +29,7 @@ accuracy there and the score."""
 def train_results(run):
     rows = []
     for line in open(RUNS / run / "log.jsonl"):
-        if '"job_ended"' in line or '"ended"' in line:
+        if '"call_returned"' in line:   # a train call's result (the record's event kind)
             try:
                 d = json.loads(line)
             except ValueError:
