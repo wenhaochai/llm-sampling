@@ -34,37 +34,55 @@ def load(run):
     return by, STARTUP
 
 
-def problem_point(samples, k, L, rng):
-    ok = [s for s in samples if s["finish"] == "stop" and s["gen_tok"] <= L]
-    finished = {id(s) for s in ok}
-    acc = 0.0
-    for _ in range(DRAWS):
-        pick = rng.sample(samples, k)
-        votes = collections.Counter()
-        right = {}
-        for s in pick:
-            if id(s) in finished and s["pred"] not in (None, ""):
-                votes[s["pred"]] += 1
-                right[s["pred"]] = bool(s["correct"])
-        if votes:
-            top = max(votes.values())
-            tied = [p for p, v in votes.items() if v == top]
-            acc += sum(right[p] for p in tied) / len(tied)
-    tokens = samples[0]["prompt_tok"] + k * sum(min(s["gen_tok"], L) for s in samples) / len(samples)
-    return acc / DRAWS, tokens
+def problem_table(samples):
+    """Numpy arrays of one problem's samples: answer code (-1: none), whether each code is correct, length, finished."""
+    import numpy as np
+    codes, right = {}, []
+    code = []
+    for s_ in samples:
+        p = s_["pred"]
+        if p in (None, ""):
+            code.append(-1)
+            continue
+        if p not in codes:
+            codes[p] = len(codes); right.append(bool(s_["correct"]))
+        code.append(codes[p])
+    return (np.array(code), np.array(right + [False]), np.array([s_["gen_tok"] for s_ in samples]),
+            np.array([s_["finish"] == "stop" for s_ in samples]), samples[0]["prompt_tok"])
 
 
-def suite_points(by, ids, startup, n_engines=0):
-    rng = random.Random(0)
-    pts = []
+def problem_points(args):
+    """[(k, L, expected accuracy, expected tokens)] for one problem: majority voting over k of its samples that finished
+    within L tokens, averaged over DRAWS random k-subsets (the same subsets for every L), ties split evenly."""
+    import numpy as np
+    (code, right, gen, fin, prompt), seed = args
+    rng = np.random.default_rng(seed)
+    n, A = len(code), len(right)
+    onehot = np.zeros((n, A))
+    onehot[np.arange(n), np.where(code >= 0, code, A - 1)] = (code >= 0)
+    out = []
     for k in KS:
+        idx = np.argsort(rng.random((DRAWS, n)), axis=1)[:, :k]
         for L in LS:
-            acc = tok = 0.0
-            for pid in ids:
-                a, t = problem_point(by[pid], k, L, rng)
-                acc += a
-                tok += t
-            pts.append({"k": k, "L": L, "tokens": tok + n_engines * startup, "accuracy": acc / len(ids)})
+            valid = (fin & (gen <= L)).astype(float)
+            counts = (onehot * valid[:, None])[idx].sum(1)            # (DRAWS, A)
+            top = counts.max(1)
+            tied = (counts == top[:, None]) & (top[:, None] > 0)
+            ntied = tied.sum(1)
+            acc = np.where(ntied > 0, (tied * right[None, :]).sum(1) / np.maximum(ntied, 1), 0.0).mean()
+            out.append((k, L, float(acc), prompt + k * float(np.minimum(gen, L).mean())))
+    return out
+
+
+def suite_points(by, ids, startup, n_engines=0, procs=1):
+    import multiprocessing as mp
+    jobs = [(problem_table(by[pid]), j) for j, pid in enumerate(ids)]
+    with mp.Pool(procs) as pool:
+        per = pool.map(problem_points, jobs, chunksize=4)
+    pts = []
+    for c, (k, L, _, _) in enumerate(per[0]):
+        pts.append({"k": k, "L": L, "tokens": sum(p[c][3] for p in per) + n_engines * startup,
+                    "accuracy": sum(p[c][2] for p in per) / len(ids)})
     return pts
 
 
@@ -87,6 +105,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "results/frontier/frontier.json"))
     ap.add_argument("--task-data", default="")
     ap.add_argument("--temps", default="1.0,0.75,0.5,0.25")
+    ap.add_argument("--procs", type=int, default=1)
     a = ap.parse_args()
     temps = [float(t) for t in a.temps.split(",")]
     suites = {"lite": "data/dev_lite_v3.jsonl", "full": "data/dev_v3.jsonl", "final": "data/final_v3.jsonl"}
@@ -103,7 +122,7 @@ def main():
                 ok = False
                 break
             n = min(len(by[i]) for i in ids)
-            for p in suite_points({i: by[i][:n] for i in ids}, ids, startup):
+            for p in suite_points({i: by[i][:n] for i in ids}, ids, startup, procs=a.procs):
                 pts.append(dict(p, T=t))
         if not ok:
             continue
