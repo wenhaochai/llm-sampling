@@ -186,3 +186,9 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   10 steps 0.406 at 741,039 tokens (2x the lite cap; frontier 0.665, -25.8). The starter is 0.363 at 31k. Power
   sampling is far below majority voting at equal compute on this base model (32 problems, SE ~8.5 points).
   figs/power_lite.png.
+- Agent run 1 (owner-approved): Pumpkin 20261129-030830-ff88193b, claude-code on Carbon (vis2 shim /w/llm-sampling),
+  Neon advisor (src/advisor.py) after each train result into /pumpkin/advice/ADVICE.md. Launch fixes: agent role 6
+  CPUs (della vis class), agent-readme scope slot, optional .pyi extraction; advisor fixes: call_returned events, 16k
+  output tokens. First train call: unchanged starter 0.25 at 27,216 tokens. The agent's own lease (w5840) idles between
+  bursts; owner (popup): keep this run; next run: agent lease 1 h per instance, README asks the agent to release it
+  when not running GPU work.
