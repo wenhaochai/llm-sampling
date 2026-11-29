@@ -161,3 +161,14 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
   Start-up 72,982 tokens per rank.
 - The paper's prompt does not suit the raw base: 37% of samples end after one space token. M0c (w5742) cancelled
   before it ran; prompt-format test w5749 (paper / Problem-Solution / Minerva 4-shot) approved.
+- Prompt test w5749 (64 problems x 4): Problem/Solution 0.469 (MATH500 0.703), Minerva 4-shot 0.426, paper 0.125
+  (30% empty). Owner: Problem/Solution.
+- M0c w5757 (2,199 x 8, <=4,096, ~6 min): overall 0.297; MATH500 0.744 (pass@8 0.928); smallmath L1-L6 0.80 / 0.70 /
+  0.29 / 0.035 / 0.029 / 0.014; 0.2% cut. Owner: final = smallmath L3 (100). Split v3: dev 692 (pass 0.05-0.95),
+  lite 32 (src/make_split_v3.py).
+- Frontier w5763 (2,199 x 16, <=8,192): majority@k x length cut, without start-up: lite 0.363 -> 0.665 (31k -> 380k
+  tokens), dev 0.460 -> 0.687, final 0.261 -> 0.571 (120k -> 1.77M). figs/frontier_snowball.png.
+- Owner (popup): the meter does not count engine start-up or dummy steps. prepare.py wraps Worker.determine_available_memory,
+  compile_or_warm_up_model and execute_dummy_batch with _judge_meter.pause (restore the counter after, in inference
+  mode). C0d w5778 (judge's install, default executor, DP8+EP): meter 177,159 vs engine prompt-once + generated
+  175,621 (+0.9%); start-up no longer counted (was 8 x 72,982).
