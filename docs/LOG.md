@@ -180,3 +180,9 @@ Format per entry: hypothesis · setup · expectation · result · updated belief
 - Run 25 (20261129-011436-0e8fc7c5) passed end to end: train lite accuracy 0.25 (8/32) at 28,294 tokens, raw score 0;
   final accuracy 0.270 at 120,950 tokens vs frontier 0.262, +0.8 points, score 0.76, beats_reference=1 (noise; the
   threshold at 0 lets the starter beat the reference about half the time).
+- Power sampling reference (ref_solutions/power: alpha 4, 16 x 192-token blocks, MH with log Z from top-20 raw
+  logprobs; lockstep rounds per DP rank after two stalls, w5814 per-step generate(), w5818 async stream with one rank
+  left). Local judge on dev lite (w5821): 3 MCMC steps 0.313 at 218,598 tokens (frontier there 0.607, -29.5 points);
+  10 steps 0.406 at 741,039 tokens (2x the lite cap; frontier 0.665, -25.8). The starter is 0.363 at 31k. Power
+  sampling is far below majority voting at equal compute on this base model (32 problems, SE ~8.5 points).
+  figs/power_lite.png.
