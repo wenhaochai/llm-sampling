@@ -16,8 +16,9 @@ Sources
                starter's total on a suite is its budget unit; the judge runs 1, 2, 4 and 8 units). Placeholder approved by the owner 2026-11-28:
                axes, legend and the status word Running while calibration (wq w5642 kept, w5658 running) measures it;
                its lines are added when the calibration has finished.
-  fig-adaptive adaptive stopping on final, src/adaptive_sim.py (results/frontier/adaptive_final.json, no GPU), the
-               Pareto-best policies against the frontier; approved by the owner 2026-11-29 (popup via the controller).
+  fig-adaptive adaptive stopping on final, src/adaptive_sim.py (results/frontier/adaptive_{full,final}.json, no GPU):
+               one policy, chosen on dev, against the frontier; approved by the owner 2026-11-29 (popup via the
+               controller), then one policy instead of the Pareto set (owner: 「就是一个策略」).
   record       one row per main GPU job (M0, C0, calibration, the Snowball measurements, power sampling, the temperature
                frontier, the Pumpkin reference and agent runs' lease jobs); other compute = every other wq job of the
                project (smoke tests, the harness smoke, the Pumpkin lease smoke). Code = the public repo at the last
@@ -171,38 +172,37 @@ def fig_frontier():
 
 # ------------------------------------------------------------------------------------------------------------ fig 4
 def fig_adaptive():
-    """Adaptive stopping on final (src/adaptive_sim.py over the x16 banks at four temperatures, no GPU): 432 policies
-    (T, cut L, batch B, stop at m agreeing answers with a clear lead, at most K samples); the Pareto-best of them as dots
-    against the majority-vote frontier of fig-frontier, drawn from 200k tokens on."""
+    """Adaptive stopping on final (src/adaptive_sim.py over the x16 banks at four temperatures, no GPU): of 432 policies
+    (T, cut L, batch B, stop at m agreeing answers with a clear lead, at most K samples) one is chosen on dev, the largest
+    margin over the dev frontier (results/frontier/adaptive_full.json), and drawn as one dot at its final accuracy and
+    tokens against the majority-vote frontier of fig-frontier, from 200k tokens on (owner 2026-11-29: 「就是一个策略」)."""
     res = json.load(open(os.path.join(ROOT, "results/frontier/frontier.json")))["final"]
-    ad = sorted(json.load(open(os.path.join(ROOT, "results/frontier/adaptive_final.json"))), key=lambda q: q["tokens"])
+    key = lambda q: (q["T"], q["L"], q["B"], q["m"], q["K"])
+    dev = json.load(open(os.path.join(ROOT, "results/frontier/adaptive_full.json")))
+    fin = {key(q): q for q in json.load(open(os.path.join(ROOT, "results/frontier/adaptive_final.json")))}
+    pick = max(dev, key=lambda q: q["margin"])
+    q = fin[key(pick)]
     lo, hi = 2e5, 2.5e6
     step, best = [], -1
-    for t, acc in sorted((q["tokens"], q["accuracy"]) for q in res["all"]):
+    for t, acc in sorted((r["tokens"], r["accuracy"]) for r in res["all"]):
         if acc > best:
             if step:
                 step.append([t, step[-1][1]])
             step.append([t, acc]); best = acc
     step.append([hi, best])
-    inside = [q for q in step if q[0] >= lo]
-    before = [q for q in step if q[0] < lo]
-    line = ([[lo, before[-1][1]]] if before else []) + inside
-    par, top = [], -1
-    for q in ad:
-        if q["acc"] > top:
-            top = q["acc"]; par.append(q)
+    before = [r for r in step if r[0] < lo]
+    line = ([[lo, before[-1][1]]] if before else []) + [r for r in step if r[0] >= lo]
     panel = {"xlim": [lo, hi], "xlog": True, "ylim": [0.4, 0.8], "label": E("Final", "final"),
              "xticks": [[3e5, "300k"], [1e6, "1M"]], "yticks": [[v, f"{v:.1f}"] for v in (0.4, 0.5, 0.6, 0.7)],
              "marks": [{"type": "line", "color": BLUE, "width": 2, "pts": line},
-                       {"type": "dots", "color": RED, "r": 3.5, "pts": [[round(q["tokens"]), round(q["acc"], 4)] for q in par]}]}
+                       {"type": "dots", "color": RED, "r": 4, "pts": [[round(q["tokens"]), round(q["acc"], 4)]]}]}
     fig = {"title": E("Adaptive stopping on final", "final 上的自适应停止"), "quantity": E("Accuracy", "准确率"),
            "xlabel": E("Forward tokens", "前向 token"), "cols": 1, "height": 220,
            "legend": [[E("Majority-vote frontier", "多数投票前沿"), BLUE, "line"],
-                      [E("Adaptive stopping (Pareto-best of 432 policies)", "自适应停止（432 个策略中的帕累托最优）"), RED, "dot"]], "panels": [panel]}
-    b = max(ad, key=lambda q: q["margin"])
-    return fig, {"policies": len(ad), "pareto": len(par), "above": sum(q["margin"] > 0 for q in ad),
-                 "best": [round(b["tokens"]), round(b["acc"], 3), round(b["margin"], 1), b["T"], b["L"], b["B"], b["m"], b["K"]]}
-
+                      [E("Adaptive stopping", "自适应停止"), RED, "dot"]], "panels": [panel]}
+    return fig, {"policy": key(pick), "dev": [round(pick["tokens"]), round(pick["acc"], 3), round(pick["margin"], 1)],
+                 "final": [round(q["tokens"]), round(q["acc"], 3), round(q["margin"], 1)],
+                 "dev_ties": sorted(key(r) for r in dev if r["margin"] >= pick["margin"] - 0.05)}
 
 # ------------------------------------------------------------------------------------------------------------ record
 def iso(ts):
