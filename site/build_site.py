@@ -16,7 +16,8 @@ Sources
                starter's total on a suite is its budget unit; the judge runs 1, 2, 4 and 8 units). Placeholder approved by the owner 2026-11-28:
                axes, legend and the status word Running while calibration (wq w5642 kept, w5658 running) measures it;
                its lines are added when the calibration has finished.
-  record       one row per main GPU job (M0, C0, calibration v1 and v2); other compute = every other wq job of the
+  record       one row per main GPU job (M0, C0, calibration, the Snowball measurements, power sampling, the temperature
+               frontier, the Pumpkin reference and agent runs' lease jobs); other compute = every other wq job of the
                project (smoke tests, the harness smoke, the Pumpkin lease smoke). Code = the public repo at the last
                origin/main commit made before the job started (30 s grace), github.com/wenhaochai/llm-sampling.
 """
@@ -151,7 +152,7 @@ def fig_frontier():
         hi = pts[-1][0] * 1.3
         step.append([hi, best])
         top = max(q["L"] for q in res[key]["all"])
-        s0 = next(p for p in res[key]["all"] if p["k"] == 1 and p["L"] == top)
+        s0 = next(p for p in res[key]["all"] if p["k"] == 1 and p["L"] == top and p.get("T", 1.0) == 1.0)   # the starter samples at T = 1.0
         lo = min(t for t, _ in pts) / 1.3
         ticks = [[v, n] for v, n in ((1e4, "10k"), (1e5, "100k"), (1e6, "1M"), (1e7, "10M")) if lo <= v <= hi]
         panels.append({"xlim": [lo, hi], "xlog": True, "ylim": [0, 0.8], "label": label, "xticks": ticks,
@@ -181,6 +182,21 @@ MAIN = {  # wq id: (setup, figure or question)
     5757: (E("Snowball base, 8 samples per problem", "Snowball base，每题 8 个样本"), {"figs": [[None, "fig-m0"]]}),
     5763: (E("Snowball base, 16 samples per problem", "Snowball base，每题 16 个样本"), {"figs": [[None, "fig-frontier"]]}),
     5778: (E("Judge meter on Snowball, start-up paused", "Snowball 上的 judge 计数器，暂停启动计数"), {"figs": [[None, "fig-counter"]]}),
+    5799: (E("Judge run on the local node, meter peak check", "本地节点 judge 运行，计数器峰值检查"), {"figs": []}),
+    5806: (E("Reference run 25, train call", "参考运行 25，train 调用"), {"figs": []}),
+    5810: (E("Reference run 25, final call", "参考运行 25，final 调用"), {"figs": []}),
+    5821: (E("Power sampling on dev lite, 3 and 10 MCMC steps", "dev lite 上的 power sampling，3 与 10 步 MCMC"), {"figs": []}),
+    5829: (E("One sample at temperature 0.25", "温度 0.25 下单个样本"), {"figs": []}),
+    5830: (E("Power sampling on final, 3 MCMC steps", "final 上的 power sampling，3 步 MCMC"), {"figs": []}),
+    5851: (E("Snowball base, 16 samples at temperature 0.25", "Snowball base，温度 0.25 下 16 个样本"), {"figs": [[None, "fig-frontier"]]}),
+    5852: (E("Snowball base, 16 samples at temperature 0.5", "Snowball base，温度 0.5 下 16 个样本"), {"figs": [[None, "fig-frontier"]]}),
+    5853: (E("Snowball base, 16 samples at temperature 0.75", "Snowball base，温度 0.75 下 16 个样本"), {"figs": [[None, "fig-frontier"]]}),
+    5839: (E("Agent run 1, train call", "agent 运行 1，train 调用"), {"figs": []}),
+    5840: (E("Agent run 1, agent lease", "agent 运行 1，agent 租约"), {"figs": []}),
+    6120: (E("Agent run 2, train call", "agent 运行 2，train 调用"), {"figs": []}),
+    6165: (E("Agent run 3, train call", "agent 运行 3，train 调用"), {"figs": []}),
+    6184: (E("Agent run 4, train call", "agent 运行 4，train 调用"), {"figs": []}),
+    6260: (E("Agent run 5, train call 1", "agent 运行 5，第 1 次 train 调用"), {"figs": []}),
 }
 
 
@@ -194,7 +210,7 @@ def code_at(cs, ts):
     """The repo at the last origin/main commit made before ts (30 s grace: a commit made as the job was submitted)."""
     before = [h for t, h in cs if t <= ts + 30]
     return f"{REPO}/tree/{before[-1]}" if before else REPO
-PROJECTS = ("llm-sampling", "Pumpkin-lease")   # Pumpkin-lease: the 8-H100 lease smoke of the Pumpkin-della port (P1)
+PROJECTS = ("llm-sampling", "fcs2-llm-sampling", "Pumpkin-lease")   # Pumpkin-lease: Pumpkin lease jobs (smoke, reference and agent runs)
 
 
 def jobs():
