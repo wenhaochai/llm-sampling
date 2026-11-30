@@ -214,3 +214,6 @@ score stays 100 x (accuracy - majority-vote frontier) with the same cap. Agent r
 cancelled before its first train call got a GPU (w6120 queued, 0 GPU-s). Task fcs2 commit: single-rollout rule in the
 statement, starter, judge notes and advisor context. The adaptive-voting simulation above is now only a bound on what
 voting could do, not an allowed method.
+- Dev check of adaptive stopping (src/adaptive_sim.py --suite full): the policy with the largest dev margin (+3.6) is
+  T = 0.5, L = 4096, one at a time, m = 2, K = 8; on final it gives 0.615 at 640k tokens, +2.6 (the +4.4 above was the
+  best of 432 picked on final itself). Page fig-adaptive shows this one policy (owner: 「就是一个策略」).
