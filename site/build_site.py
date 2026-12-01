@@ -234,6 +234,7 @@ MAIN = {  # wq id: (setup, figure or question)
     6165: (E("Agent run 3, train call", "agent 运行 3，train 调用"), {"figs": []}),
     6184: (E("Agent run 4, train call", "agent 运行 4，train 调用"), {"figs": []}),
     6260: (E("Agent run 5, train call 1", "agent 运行 5，第 1 次 train 调用"), {"figs": []}),
+    6853: (E("Agent run 5, train call 2", "agent 运行 5，第 2 次 train 调用"), {"figs": []}),
 }
 
 
