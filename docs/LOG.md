@@ -217,3 +217,7 @@ voting could do, not an allowed method.
 - Dev check of adaptive stopping (src/adaptive_sim.py --suite full): the policy with the largest dev margin (+3.6) is
   T = 0.5, L = 4096, one at a time, m = 2, K = 8; on final it gives 0.615 at 640k tokens, +2.6 (the +4.4 above was the
   best of 432 picked on final itself). Page fig-adaptive shows this one policy (owner: 「就是一个策略」).
+
+## 2026-12-01: project paused (owner)
+
+The owner paused llm-sampling. Agent run 5 (20261129-193547-cb4a2536) was cancelled after a backup to results/agent5_archive/ (gitignored). Train calls on dev lite: starter 0.25 @ 28,435 tokens; low-T single chain 0.469 @ 32,189; 2-shot prompt 0.25 @ 19,182, judge score +14.44 (payload 0835d994, also the agent's final.tar). The +14.44 sits left of the frontier's cliff (19k-30k tokens) and was never run on final. Audits: results/audit/run5_audit.md, results/audit/run5_call3_audit.md. No GPU jobs remain queued.
